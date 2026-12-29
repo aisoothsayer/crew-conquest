@@ -1,11 +1,13 @@
 import { ClientEnv } from "./ClientEnv";
+import { CREW_BASE } from "./CrewBase";
 
 // The account/shop API origin (api.<audience>). Lives apart from Api.ts so
 // modules that Api.ts itself depends on (ServerList) can reach it without an
 // import cycle; Api.ts re-exports both for its existing importers.
 
 export function getApiBase() {
-  if (process.env.CREW_TWITCH_ONLY === "true") return window.location.origin + "/crew-api";
+  if (process.env.CREW_TWITCH_ONLY === "true")
+    return window.location.origin + CREW_BASE + "/crew-api";
   const domainname = getAudience();
 
   if (domainname === "localhost") {

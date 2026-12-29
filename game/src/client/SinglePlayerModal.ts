@@ -30,6 +30,7 @@ import "./components/ToggleInputCard";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { getPlayerCosmetics, prewarmCosmetics } from "./Cosmetics";
 import { crazyGamesSDK } from "./CrazyGamesSDK";
+import { CREW_BASE } from "./CrewBase";
 import { GameStartingModal } from "./GameStartingModal";
 import { showInGameAlert } from "./InGameModal";
 import { JoinLobbyEvent } from "./Main";
@@ -1247,7 +1248,7 @@ export class SinglePlayerModal extends BaseModal {
     if (process.env.CREW_TWITCH_ONLY === "true") {
       const auth = await userAuth();
       if (!auth) {
-        window.location.href = "/auth/login";
+        window.location.href = CREW_BASE + "/auth/login";
         return;
       }
       if (

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getApiBase, getAudience } from "./Api";
 import { ClientEnv } from "./ClientEnv";
 import { crazyGamesSDK } from "./CrazyGamesSDK";
+import { CREW_BASE, OBSERVED_GAME_ID } from "./CrewBase";
 import type { DesktopSessionState, SessionFailureKind } from "./DesktopShell";
 import { desktopLinkGate, isDesktopShell } from "./DesktopShell";
 import { showInGameAlert } from "./InGameModal";
@@ -88,7 +89,7 @@ function startDesktopLinkFlow(): boolean {
 
 export function discordLogin() {
   if (process.env.CREW_TWITCH_ONLY === "true") {
-    window.location.href = "/auth/login";
+    window.location.href = CREW_BASE + "/auth/login";
     return;
   }
   if (startDesktopLinkFlow()) return;
@@ -98,7 +99,7 @@ export function discordLogin() {
 
 export function googleLogin() {
   if (process.env.CREW_TWITCH_ONLY === "true") {
-    window.location.href = "/auth/login";
+    window.location.href = CREW_BASE + "/auth/login";
     return;
   }
   if (startDesktopLinkFlow()) return;
@@ -116,7 +117,7 @@ export function googleLogin() {
 // guard out of here means the function does exactly one thing.
 export function steamLogin() {
   if (process.env.CREW_TWITCH_ONLY === "true") {
-    window.location.href = "/auth/login";
+    window.location.href = CREW_BASE + "/auth/login";
     return;
   }
   const redirectUri = encodeURIComponent(window.location.href);
@@ -288,11 +289,11 @@ export async function getAuthHeader(): Promise<string> {
 export async function logOut(allSessions: boolean = false): Promise<boolean> {
   if (process.env.CREW_TWITCH_ONLY === "true") {
     try {
-      const session = await fetch("/crew-api/session").then((r) =>
+      const session = await fetch(CREW_BASE + "/crew-api/session").then((r) =>
         r.ok ? r.json() : null,
       );
       if (!session) return false;
-      const response = await fetch("/crew-api/auth/logout", {
+      const response = await fetch(CREW_BASE + "/crew-api/auth/logout", {
         method: "POST",
         headers: { "x-csrf-token": session.csrf },
       });
@@ -415,12 +416,10 @@ export async function userAuth(
 ): Promise<UserAuth> {
   if (process.env.CREW_TWITCH_ONLY === "true") {
     try {
-      const observer = new URLSearchParams(window.location.search).has("obs");
-      const gameID = window.location.pathname.split("/").pop();
       const response = await fetch(
-        observer
-          ? `/crew-api/observer-session?gameID=${encodeURIComponent(gameID ?? "")}`
-          : "/crew-api/session",
+        OBSERVED_GAME_ID !== null
+          ? `${CREW_BASE}/crew-api/observer-session?gameID=${encodeURIComponent(OBSERVED_GAME_ID)}`
+          : CREW_BASE + "/crew-api/session",
         {
           signal: AbortSignal.timeout(5000),
         },

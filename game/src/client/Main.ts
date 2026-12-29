@@ -47,6 +47,7 @@ import {
   consumeCreatorCodePath,
   resumePendingCreatorCode,
 } from "./CreatorCode";
+import { CREW_BASE, OBSERVED_GAME_ID } from "./CrewBase";
 import { desktopPresence, type PresencePayload } from "./DesktopPresence";
 import { subscribeDesktopSessionRecovery } from "./DesktopSessionRecovery";
 import {
@@ -412,7 +413,7 @@ class Client {
       ([{ audioMixer, initAudioMixer }, { startMenuMusic }]) => {
         if (audioMixer() === null) {
           const mixer = initAudioMixer(this.userSettings);
-          if (new URLSearchParams(window.location.search).has("obs")) {
+          if (OBSERVED_GAME_ID !== null) {
             void import("howler").then(({ Howler }) => Howler.mute(true));
             return;
           }
@@ -1335,7 +1336,10 @@ class Client {
 
     // Every version's page is also served under /v/<commit>/ (multi-server
     // v2), so the game path may sit behind that prefix.
-    const pathMatch = window.location.pathname.match(
+    const pagePath = window.location.pathname.startsWith(CREW_BASE + "/")
+      ? window.location.pathname.slice(CREW_BASE.length)
+      : window.location.pathname;
+    const pathMatch = pagePath.match(
       /^(?:\/v\/[^/]+)?\/(?:w\d+\/)?game\/([^/]+)/,
     );
     const lobbyId =
@@ -1441,7 +1445,7 @@ class Client {
         }
       }
       // Recover clients that cached the retired "Open game" entry for a year.
-      window.location.replace("/crew.html?entry=20261013");
+      window.location.replace(CREW_BASE + "/crew.html?entry=20261013");
       return;
     }
     if (modalRouter.routeFromHash()) {
@@ -1695,6 +1699,7 @@ class Client {
     );
     if (process.env.CREW_TWITCH_ONLY === "true" && auth === false) {
       window.location.href =
+        CREW_BASE +
         "/auth/login?returnTo=" +
         encodeURIComponent(window.location.pathname + window.location.search);
       return;
@@ -1736,7 +1741,7 @@ class Client {
       console.error("game client failed to load:", err);
       if (this.mostRecentJoinEvent !== event.timeStamp) return;
       // The URL names the singleplayer game now, which no server has.
-      if (isSingleplayer) history.replaceState(null, "", "/");
+      if (isSingleplayer) history.replaceState(null, "", CREW_BASE + "/");
       reloadForUpdate();
       return;
     }
@@ -1880,14 +1885,14 @@ class Client {
       } else {
         // Ensure there's a homepage entry in history before adding the lobby entry
         if (window.location.hash === "" || window.location.hash === "#") {
-          history.replaceState(null, "", window.location.origin + "#refresh");
+          history.replaceState(null, "", CREW_BASE + "/#refresh");
         }
         history.pushState(
           null,
           "",
           currentPagePath(
             lobbyIdHidden
-              ? "/streamer-mode"
+              ? CREW_BASE + "/streamer-mode"
               : `${ClientEnv.gamePath(lobby.gameID)}?live`,
           ),
         );
@@ -2007,7 +2012,7 @@ class Client {
       // (handleUrl -> redirectToGameVersion), not pinned to whatever this
       // page happens to be serving.
       targetUrl = lobbyIdHidden
-        ? "/streamer-mode"
+        ? CREW_BASE + "/streamer-mode"
         : ClientEnv.gamePath(lobbyId);
     }
     const currentUrl = window.location.pathname;
@@ -2046,7 +2051,7 @@ class Client {
     this.currentUrl = null;
 
     try {
-      history.replaceState(null, "", "/");
+      history.replaceState(null, "", CREW_BASE + "/");
     } catch (e) {
       console.warn("Failed to restore URL on leave:", e);
     }

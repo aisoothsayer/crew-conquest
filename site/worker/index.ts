@@ -1,0 +1,87 @@
+import type { CrewRoom } from "./room";
+export { CrewRoom } from "./room";
+
+export interface Env {
+  ASSETS: Fetcher;
+  // Danny's website, for the Twitch sign-in people already have there.
+  SITE: Fetcher;
+  ROOM: DurableObjectNamespace<CrewRoom>;
+  // Where the game sits: https://dannyisstuckonline.com and /crew-conquest/play
+  CREW_ORIGIN: string;
+  CREW_BASE: string;
+  CREW_HOST_TWITCH_ID: string;
+}
+
+// Only pages inside the game can be returned to after sign-in.
+function safeReturn(value: string | null, base: string): string {
+  if (!value || value.length > 250 || value.includes("\\")) return base + "/";
+  const url = new URL(value, "https://crew.invalid");
+  const inside =
+    url.origin === "https://crew.invalid" &&
+    url.pathname.startsWith(base + "/");
+  if (!inside) return "/crew-conquest";
+  const path = url.pathname.slice(base.length);
+  if (path === "/host-control") return base + path;
+  if (path === "/" && url.search === "?crewAction=solo")
+    return base + "/?crewAction=solo";
+  if (/^\/(?:w0\/)?game\/[A-Za-z0-9]{8,10}$/.test(path))
+    return base + path + "?lobby";
+  return "/crew-conquest";
+}
+const go = (location: string) =>
+  new Response(null, {
+    status: 302,
+    headers: { Location: location, "Cache-Control": "no-store" },
+  });
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const base = env.CREW_BASE;
+    if (!url.pathname.startsWith(base + "/"))
+      return new Response("Not found", { status: 404 });
+    const path = url.pathname.slice(base.length);
+    const live =
+      request.headers.get("Upgrade")?.toLowerCase() === "websocket" ||
+      path.startsWith("/crew-api/") ||
+      /^\/(?:w0\/)?api\//.test(path);
+    if (live) {
+      const inner = new URL(path + url.search, "https://room");
+      const room = env.ROOM.get(env.ROOM.idFromName("danny"));
+      return room.fetch(new Request(inner, request));
+    }
+    if (request.method !== "GET" && request.method !== "HEAD")
+      return new Response("Method not allowed", { status: 405 });
+    if (path === "/auth/login")
+      return go(
+        "/api/polls/twitch/start?return_to=" +
+          encodeURIComponent(
+            safeReturn(url.searchParams.get("returnTo"), base),
+          ),
+      );
+    // The old front page. The website has its own page for that now.
+    if (path === "/crew.html" || (path === "/" && !url.search))
+      return go("/crew-conquest");
+    const page =
+      path === "/watch/current"
+        ? "/watch.html"
+        : path === "/host-control"
+          ? "/host-control.html"
+          : path === "/" ||
+              path === "/streamer-mode" ||
+              /^\/(?:w0\/)?game\/[A-Za-z0-9]{8,10}$/.test(path)
+            ? "/app.html"
+            : null;
+    if (!page) return new Response("Not found", { status: 404 });
+    const file = await env.ASSETS.fetch(new URL(base + page, url.origin));
+    const headers = new Headers(file.headers);
+    headers.set("Cache-Control", "no-store");
+    headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("X-Robots-Tag", "noindex");
+    headers.set("Referrer-Policy", "same-origin");
+    // The match view is framed by the website's own stream page, never by
+    // anybody else's.
+    headers.set("Content-Security-Policy", "frame-ancestors 'self'");
+    return new Response(file.body, { status: file.status, headers });
+  },
+};

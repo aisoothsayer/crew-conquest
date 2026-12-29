@@ -23,6 +23,7 @@ import {
 } from "../client/Utils";
 import { getApiBase } from "./Api";
 import { crazyGamesSDK } from "./CrazyGamesSDK";
+import { CREW_BASE } from "./CrewBase";
 import { SendCrewBotPlaceEvent, SendSpectateEvent } from "./LobbyEvents";
 import { PublicLobbySocket } from "./LobbySocket";
 import { JoinLobbyEvent } from "./Main";
@@ -238,7 +239,7 @@ export class JoinLobbyModal extends BaseModal {
       <div class="flex flex-col h-full">
         ${process.env.CREW_TWITCH_ONLY === "true"
           ? html`<a
-              href="/crew.html"
+              href=${CREW_BASE + "/crew.html"}
               class="block px-6 py-3 text-cyan-200 underline"
               >Back to Crew home</a
             >`
@@ -699,7 +700,7 @@ export class JoinLobbyModal extends BaseModal {
 
     if (this.leaveLobbyOnClose) {
       this.leaveLobby();
-      this.updateHistory("/");
+      this.updateHistory(CREW_BASE + "/");
     }
 
     if (this.lobbyIdInput) this.lobbyIdInput.value = "";
@@ -725,7 +726,7 @@ export class JoinLobbyModal extends BaseModal {
   public closeAndLeave() {
     this.leaveLobby();
     try {
-      this.updateHistory("/");
+      this.updateHistory(CREW_BASE + "/");
     } catch (error) {
       console.warn("Failed to restore URL on leave:", error);
     }

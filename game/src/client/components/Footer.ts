@@ -1,6 +1,8 @@
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { ClientEnv } from "../ClientEnv";
+import { CREW_BASE } from "../CrewBase";
 import { composeVersionDisplay, desktopVersion } from "../DesktopShell";
 import { currentGameVersion } from "../GameVersion";
 import { translateText } from "../Utils";
@@ -52,9 +54,15 @@ export class Footer extends LitElement {
               data-i18n="crew.source_credit"
               >${translateText("crew.source_credit")}</a
             >
-            · AGPL-3.0 · <a href="/crew-source.zip">Modified game source</a> ·
-            <a href="/crew-notices.txt">Notices</a> ·
-            <a href="/crew-license.txt">License</a>
+            · AGPL-3.0 ·
+            <a
+              href=${CREW_BASE
+                ? `https://github.com/aisoothsayer/crew-conquest/tree/${ClientEnv.gitCommit()}`
+                : "/crew-source.zip"}
+              >Modified game source</a
+            >
+            · <a href=${CREW_BASE + "/crew-notices.txt"}>Notices</a> ·
+            <a href=${CREW_BASE + "/crew-license.txt"}>License</a>
             · No warranty. You may share and modify under AGPL-3.0.
           </p>
         </details>

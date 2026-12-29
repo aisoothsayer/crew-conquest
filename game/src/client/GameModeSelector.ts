@@ -16,6 +16,7 @@ import {
   viewerIsTrusted,
 } from "./components/LobbyCard";
 import { crazyGamesSDK } from "./CrazyGamesSDK";
+import { CREW_BASE } from "./CrewBase";
 import {
   getDesktopUpdateState,
   isDesktopShell,
@@ -660,18 +661,26 @@ export class GameModeSelector extends LitElement {
         <h2 class="text-2xl font-bold text-white">Crew Conquest</h2>
         <p>Join Danny’s room, or play a quick USA practice round.</p>
         <div class="flex flex-wrap gap-4">
-          <a href="/crew.html" class="p-4 bg-malibu-blue rounded-lg"
+          <a
+            href=${CREW_BASE + "/crew.html"}
+            class="p-4 bg-malibu-blue rounded-lg"
             >Crew home / Join Danny</a
           >
-          <a href="/?crewAction=solo" class="p-4 bg-white/10 rounded-lg"
+          <a
+            href=${CREW_BASE + "/?crewAction=solo"}
+            class="p-4 bg-white/10 rounded-lg"
             >Solo · USA</a
           >
           ${this.crewCanHost
             ? html`
-                <a href="/?crewAction=bots" class="p-4 bg-white/10 rounded-lg"
+                <a
+                  href=${CREW_BASE + "/?crewAction=bots"}
+                  class="p-4 bg-white/10 rounded-lg"
                   >Bot Free-for-All</a
                 >
-                <a href="/?crewAction=active" class="p-4 bg-white/10 rounded-lg"
+                <a
+                  href=${CREW_BASE + "/?crewAction=active"}
+                  class="p-4 bg-white/10 rounded-lg"
                   >Play Together</a
                 >
               `

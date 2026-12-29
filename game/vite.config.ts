@@ -453,6 +453,7 @@ export default defineConfig(({ mode }) => {
       "process.env.CREW_TWITCH_ONLY": JSON.stringify(
         process.env.CREW_TWITCH_ONLY ?? "false",
       ),
+      "process.env.CREW_BASE": JSON.stringify(process.env.CREW_BASE ?? ""),
       __ASSET_MANIFEST__: JSON.stringify(assetManifest),
       "process.env.WEBSOCKET_URL": JSON.stringify(
         isProduction ? "" : "localhost:3000",

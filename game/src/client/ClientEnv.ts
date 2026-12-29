@@ -9,6 +9,7 @@ import {
 import { ServerList } from "@openfront/shared/ServerList";
 import { JWK } from "jose";
 import { z } from "zod";
+import { CREW_BASE } from "./CrewBase";
 
 /**
  * No server is known: the API's list has not loaded (or carries none for
@@ -360,9 +361,9 @@ export class ClientEnv {
   static gamePath(gameID: GameID): string {
     const id = encodeURIComponent(gameID);
     try {
-      return `/${ClientEnv.gameWorkerPath(gameID)}/game/${id}`;
+      return `${CREW_BASE}/${ClientEnv.gameWorkerPath(gameID)}/game/${id}`;
     } catch (e) {
-      if (e instanceof NoServerError) return `/game/${id}`;
+      if (e instanceof NoServerError) return `${CREW_BASE}/game/${id}`;
       throw e;
     }
   }
@@ -571,7 +572,7 @@ export function deriveServerWsBase(
     locationProtocol,
     locationHost,
   );
-  return `${secure ? "wss:" : "ws:"}//${host}`;
+  return `${secure ? "wss:" : "ws:"}//${host}${CREW_BASE}`;
 }
 
 /** Game-server HTTP origin: see resolveServerOrigin. */
@@ -585,7 +586,7 @@ export function deriveServerHttpBase(
     locationProtocol,
     locationHost,
   );
-  return `${secure ? "https:" : "http:"}//${host}`;
+  return `${secure ? "https:" : "http:"}//${host}${CREW_BASE}`;
 }
 
 /** Whether an origin on this scheme is a real web address someone else can open. */

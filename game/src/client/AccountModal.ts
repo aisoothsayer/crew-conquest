@@ -40,6 +40,7 @@ import { googleLinkButton } from "./components/ui/GoogleLinkButton";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { steamGlyph, steamLinkButton } from "./components/ui/SteamLinkButton";
 import { crazyGamesSDK, type CrazyGamesUser } from "./CrazyGamesSDK";
+import { CREW_BASE } from "./CrewBase";
 import { desktopLinkGate, isDesktopShell } from "./DesktopShell";
 import "./GameStatsModal";
 import { showInGameAlert } from "./InGameModal";
@@ -226,7 +227,7 @@ export class AccountModal extends BaseModal {
               ${translateText("crew.sign_in")}
             </button>`}
         <p>
-          <a href="/crew.html" class="text-malibu-blue"
+          <a href=${CREW_BASE + "/crew.html"} class="text-malibu-blue"
             >${translateText("crew.entry_page")}</a
           >
         </p>

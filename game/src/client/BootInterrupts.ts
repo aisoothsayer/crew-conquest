@@ -17,6 +17,7 @@ import {
   isTemporaryUsername,
   type UserMeResponse,
 } from "@openfront/shared/ApiSchemas";
+import { CREW_BASE } from "./CrewBase";
 import { lapseNoticeDue } from "./PlayerName";
 import {
   steamGrantEndedShown,
@@ -93,7 +94,7 @@ export function isCleanHomepage(
   desktopShell: boolean,
 ): boolean {
   if (location.hash !== "") return false;
-  if (location.pathname === "/") return true;
+  if (location.pathname === CREW_BASE + "/") return true;
   return desktopShell && location.pathname === "/index.html";
 }
 

@@ -50,6 +50,7 @@ import { inviteFriendsButton } from "./components/ui/InviteFriendsButton";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { fetchCosmetics, InsufficientCurrency } from "./Cosmetics";
 import { crazyGamesSDK } from "./CrazyGamesSDK";
+import { CREW_BASE } from "./CrewBase";
 import { SendCrewBotPlaceEvent, SendSpectateEvent } from "./LobbyEvents";
 import { JoinLobbyEvent } from "./Main";
 import { terrainMapFileLoader } from "./TerrainMapFileLoader";
@@ -258,7 +259,11 @@ export class HostLobbyModal extends BaseModal {
       return;
     }
     const lobbyIdHidden = !this.userSettings.lobbyIdVisibility();
-    history.replaceState(null, "", lobbyIdHidden ? "/streamer-mode" : lobbyUrl);
+    history.replaceState(
+      null,
+      "",
+      lobbyIdHidden ? CREW_BASE + "/streamer-mode" : lobbyUrl,
+    );
   }
 
   private startLobbyUpdates() {
@@ -1330,7 +1335,7 @@ export class HostLobbyModal extends BaseModal {
     this.stopLobbyUpdates();
     if (this.leaveLobbyOnClose) {
       this.leaveLobby();
-      this.updateHistory("/"); // Reset URL to base
+      this.updateHistory(CREW_BASE + "/"); // Reset URL to base
     }
     crazyGamesSDK.hideInviteButton();
 

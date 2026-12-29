@@ -1,0 +1,39 @@
+{
+  "name": "crew-conquest",
+  "main": "dist/worker/index.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "dannyisstuckonline.com/crew-conquest/play/*",
+      "zone_name": "dannyisstuckonline.com"
+    }
+  ],
+  "vars": {
+    "CREW_ORIGIN": "https://dannyisstuckonline.com",
+    "CREW_BASE": "/crew-conquest/play",
+    "CREW_HOST_TWITCH_ID": "",
+    "CREW_TWITCH_ONLY": "true",
+    "GAME_ENV": "dev",
+    "NUM_WORKERS": "1",
+    "WORKER_ID": "0",
+    "INSTANCE_LETTER": "a",
+    "INSTANCE_ID": "crew-conquest",
+    "DOMAIN": "dannyisstuckonline.com",
+    "TURNSTILE_SITE_KEY": "none"
+  },
+  "assets": {
+    "directory": "dist/assets",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "services": [{ "binding": "SITE", "service": "ai-soothsayer" }],
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "CrewRoom" }]
+  },
+  "migrations": [{ "tag": "crew-room-v1", "new_sqlite_classes": ["CrewRoom"] }]
+}

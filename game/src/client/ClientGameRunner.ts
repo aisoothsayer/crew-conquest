@@ -28,6 +28,7 @@ import {
 } from "@openfront/shared/WireSchemas";
 import { ClientEnv } from "../client/ClientEnv";
 import { reloadForUpdate, translateText } from "../client/Utils";
+import { OBSERVED_GAME_ID } from "./CrewBase";
 import { isDesktopShell } from "./DesktopShell";
 import { GameMetrics } from "./GameMetrics";
 import { showInGameAlert } from "./InGameModal";
@@ -577,7 +578,7 @@ function mountWebGLFrameLoop(
       if (width > 0 && height > 0) {
         cachedCanvasW = width;
         cachedCanvasH = height;
-        if (new URLSearchParams(window.location.search).has("obs")) {
+        if (OBSERVED_GAME_ID !== null) {
           transformHandler.updateCanvasBoundingRect();
           transformHandler.centerAll(0.8);
         }
@@ -872,7 +873,7 @@ async function createClientGame(
       view,
       mapLayerController,
     );
-    if (new URLSearchParams(window.location.search).has("obs")) {
+    if (OBSERVED_GAME_ID !== null) {
       gameRenderer.transformHandler.centerAll(0.8);
       const { Howler } = await import("howler");
       Howler.mute(true);

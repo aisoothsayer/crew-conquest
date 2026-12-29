@@ -5,6 +5,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import { hasLinkedIdentity } from "../AccountIdentity";
 import { logOut } from "../Auth";
 import { crazyGamesSDK, type CrazyGamesUser } from "../CrazyGamesSDK";
+import { CREW_BASE } from "../CrewBase";
 import { showInGameConfirm } from "../InGameModal";
 import {
   latestUserMeResponse,
@@ -299,7 +300,7 @@ export class NavAccountMenu extends LitElement {
   // the account modal's login options.
   private signIn(): void {
     if (process.env.CREW_TWITCH_ONLY === "true") {
-      window.location.href = "/auth/login";
+      window.location.href = CREW_BASE + "/auth/login";
       return;
     }
     if (crazyGamesSDK.isOnCrazyGames()) {
