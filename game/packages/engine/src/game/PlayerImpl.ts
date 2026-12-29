@@ -5,6 +5,7 @@ import {
   BuildableUnit,
   Cell,
   ColoredTeams,
+  Difficulty,
   EmojiMessage,
   GameMode,
   GameType,
@@ -197,6 +198,7 @@ export class PlayerImpl implements Player {
   public _alliances: MutableAlliance[] = [];
 
   private _spawnTile: TileRef | undefined;
+  private _crewBrain: Difficulty | null = null;
   private _isDisconnected = false;
   private _disconnectSnapshot: DisconnectSnapshot | null = null;
 
@@ -1819,6 +1821,14 @@ export class PlayerImpl implements Player {
     return this._lastTileChange;
   }
 
+  crewBrain(): Difficulty | null {
+    return this._crewBrain;
+  }
+
+  setCrewBrain(level: Difficulty | null): void {
+    this._crewBrain = level;
+  }
+
   isDisconnected(): boolean {
     return this._isDisconnected;
   }
@@ -2016,6 +2026,7 @@ export class PlayerImpl implements Player {
       outgoingLandAttacks: this._outgoingLandAttacks.map((a) => w.attack(a)),
       alliances: this._alliances.map((a) => w.alliance(a)),
       spawnTile: this._spawnTile ?? null,
+      crewBrain: this._crewBrain,
       isDisconnected: this._isDisconnected,
       disconnectSnapshot: this._disconnectSnapshot
         ? { ...this._disconnectSnapshot }
@@ -2093,6 +2104,7 @@ export class PlayerImpl implements Player {
     this._outgoingLandAttacks = s.outgoingLandAttacks.map((i) => r.attack(i));
     this._alliances = s.alliances.map((i) => r.alliance(i));
     this._spawnTile = s.spawnTile ?? undefined;
+    this._crewBrain = s.crewBrain ?? null;
     this._isDisconnected = s.isDisconnected;
     this._disconnectSnapshot = s.disconnectSnapshot
       ? { ...s.disconnectSnapshot }
@@ -2162,6 +2174,7 @@ export const PlayerSnapshot = snapshotType({
     outgoingLandAttacks: z.array(zRef()),
     alliances: z.array(zRef()),
     spawnTile: zTile().nullable(),
+    crewBrain: z.enum(Difficulty).nullish(),
     isDisconnected: z.boolean(),
     disconnectSnapshot: z
       .object({

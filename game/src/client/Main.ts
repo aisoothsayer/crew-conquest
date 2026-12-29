@@ -1,4 +1,5 @@
 import { GAME_ID_REGEX } from "@openfront/engine-api/Schemas";
+import { Difficulty } from "@openfront/engine-api/game/GameTypes";
 import { UserMeResponse } from "@openfront/shared/ApiSchemas";
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { EventBus } from "@openfront/shared/EventBus";
@@ -1422,14 +1423,16 @@ class Client {
       return;
     }
     if (process.env.CREW_TWITCH_ONLY === "true" && !decodedHash) {
-      const action = new URLSearchParams(window.location.search).get(
-        "crewAction",
-      );
+      const query = new URLSearchParams(window.location.search);
+      const action = query.get("crewAction");
       if (action === "solo") {
+        const level = Object.values(Difficulty).find(
+          (d) => d.toLowerCase() === query.get("level"),
+        );
         whenModalLoaded("single-player-modal", () => {
           void (
             document.querySelector("single-player-modal") as SinglePlayerModal
-          )?.startCrewPractice();
+          )?.startCrewPractice(level);
         });
         return;
       }

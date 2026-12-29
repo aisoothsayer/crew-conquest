@@ -33,7 +33,11 @@ import type {
   SnapshotReader,
   SnapshotWriter,
 } from "../snapshot/SnapshotContext";
-import { crewSoloNuclearReserve } from "./nation/CrewBotStrategy";
+import {
+  crewBrain,
+  crewSoloNuclearReserve,
+  playsSharp,
+} from "./nation/CrewBotStrategy";
 import { NationAllianceBehavior } from "./nation/NationAllianceBehavior";
 import { NationEmojiBehavior } from "./nation/NationEmojiBehavior";
 import { NationMIRVBehavior } from "./nation/NationMIRVBehavior";
@@ -42,6 +46,14 @@ import { NationStructureBehavior } from "./nation/NationStructureBehavior";
 import { NationWarshipBehavior } from "./nation/NationWarshipBehavior";
 import { SpawnExecution } from "./SpawnExecution";
 import { AiAttackBehavior } from "./utils/AiAttackBehavior";
+
+/** Ticks between decisions for sharp countries (config.crewSharp). */
+const SHARP_PACE: Record<Difficulty, [number, number] | null> = {
+  [Difficulty.Easy]: null,
+  [Difficulty.Medium]: [35, 50],
+  [Difficulty.Hard]: [15, 31],
+  [Difficulty.Impossible]: [10, 21],
+};
 
 export class NationExecution implements Execution {
   private active = true;
@@ -60,6 +72,7 @@ export class NationExecution implements Execution {
 
   private attackRate: number;
   private attackTick: number;
+  private ratedFor: Difficulty | null = null;
   private triggerRatio: number;
   private reserveRatio: number;
   private expandRatio: number;
@@ -81,6 +94,7 @@ export class NationExecution implements Execution {
   init(mg: Game) {
     this.mg = mg;
     this.attackRate = this.getAttackRate();
+    this.ratedFor = this.brain();
     this.attackTick = this.random.nextInt(0, this.attackRate);
     if (this.isCrewSoloAggressive()) {
       // Seeded risk differences give Solo rounds different attack timings.
@@ -97,11 +111,15 @@ export class NationExecution implements Execution {
   }
 
   private getAttackRate(): number {
-    const { difficulty } = this.mg.config().gameConfig();
+    const difficulty = this.brain();
     if (this.isCrewSoloAggressive()) {
       return difficulty === Difficulty.Impossible
         ? this.random.nextInt(10, 21)
         : this.random.nextInt(15, 31);
+    }
+    if (this.mg.config().gameConfig().crewSharp) {
+      const pace = SHARP_PACE[difficulty];
+      if (pace !== null) return this.random.nextInt(pace[0], pace[1]);
     }
     switch (difficulty) {
       case Difficulty.Easy:
@@ -117,8 +135,27 @@ export class NationExecution implements Execution {
     }
   }
 
+  // The country got sharper (or duller) mid-match: change its pace to match.
+  private retune(): void {
+    this.ratedFor = this.brain();
+    this.attackRate = this.getAttackRate();
+    this.attackTick %= this.attackRate;
+    if (this.isCrewSoloAggressive()) {
+      this.triggerRatio = this.random.nextInt(30, 46) / 100;
+      this.reserveRatio = this.random.nextInt(15, 26) / 100;
+    }
+  }
+
+  private brain(): Difficulty {
+    return this.player === null
+      ? this.mg.config().gameConfig().difficulty
+      : crewBrain(this.mg, this.player);
+  }
+
   private isCrewSoloAggressive(): boolean {
-    const { gameType, difficulty } = this.mg.config().gameConfig();
+    const { gameType, crewSharp } = this.mg.config().gameConfig();
+    if (crewSharp) return false;
+    const difficulty = this.brain();
     return (
       gameType === GameType.Singleplayer &&
       this.nation.playerInfo.clientID !== null &&
@@ -132,7 +169,7 @@ export class NationExecution implements Execution {
       this.behaviorsInitialized &&
       this.player !== null &&
       this.player.isAlive() &&
-      this.mg.config().gameConfig().difficulty !== Difficulty.Easy &&
+      this.brain() !== Difficulty.Easy &&
       this.player.unitsConstructed(UnitType.Port) &&
       !this.mg.config().isUnitDisabled(UnitType.Warship)
     ) {
@@ -222,6 +259,8 @@ export class NationExecution implements Execution {
       return;
     }
 
+    if (this.ratedFor !== this.brain()) this.retune();
+
     this.attackBehavior.followUpLandings();
 
     if (ticks % this.attackRate !== this.attackTick) {
@@ -250,14 +289,18 @@ export class NationExecution implements Execution {
     const nuclearAction = solo && this.nukeBehavior.maybeSendNuke();
     // Queued purchases debit on the next tick. Do not spend their gold twice.
     if (!nuclearAction) {
+      const sharp = playsSharp(this.mg, this.player);
+      // Before the builders, who would otherwise always have spent the gold.
+      if (sharp) this.warshipBehavior.maybeSpawnWarship();
       this.mirvBehavior.considerMIRV();
       this.structureBehavior.handleStructures();
       const reserve = crewSoloNuclearReserve(this.mg, this.player);
       if (
-        reserve === 0n ||
-        this.player.gold() >=
-          reserve +
-            this.mg.unitInfo(UnitType.Warship).cost(this.mg, this.player)
+        !sharp &&
+        (reserve === 0n ||
+          this.player.gold() >=
+            reserve +
+              this.mg.unitInfo(UnitType.Warship).cost(this.mg, this.player))
       ) {
         this.warshipBehavior.maybeSpawnWarship();
       }
@@ -378,7 +421,7 @@ export class NationExecution implements Execution {
     const player = this.player;
     if (player === null) return;
     const others = this.mg.players().filter((p) => p.id() !== player.id());
-    const difficulty = this.mg.config().gameConfig().difficulty;
+    const difficulty = this.brain();
     const isHigherDifficulty =
       difficulty === Difficulty.Hard || difficulty === Difficulty.Impossible;
     const teamGame = this.mg.config().gameConfig().gameMode === GameMode.Team;
@@ -444,6 +487,7 @@ export class NationExecution implements Execution {
       player: w.playerOrNull(this.player),
       attackRate: this.attackRate ?? null,
       attackTick: this.attackTick ?? null,
+      ratedFor: this.ratedFor,
       triggerRatio: this.triggerRatio,
       reserveRatio: this.reserveRatio,
       expandRatio: this.expandRatio,
@@ -482,6 +526,7 @@ export class NationExecution implements Execution {
     this.player = r.playerOrNull(s.player);
     if (s.attackRate !== null) this.attackRate = s.attackRate;
     if (s.attackTick !== null) this.attackTick = s.attackTick;
+    this.ratedFor = s.ratedFor ?? this.brain();
     this.triggerRatio = s.triggerRatio;
     this.reserveRatio = s.reserveRatio;
     this.expandRatio = s.expandRatio;
@@ -537,6 +582,7 @@ const NationStateSchema = z.object({
   player: zPlayerRef().nullable(),
   attackRate: zNum().nullable(),
   attackTick: zNum().nullable(),
+  ratedFor: z.enum(Difficulty).nullish(),
   triggerRatio: zNum(),
   reserveRatio: zNum(),
   expandRatio: zNum(),

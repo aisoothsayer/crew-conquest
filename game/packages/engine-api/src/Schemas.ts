@@ -299,6 +299,9 @@ export const GameConfigSchema = z.object({
   randomSpawn: z.boolean(),
   crewMode: z.enum(["active", "viewer-bots"]).optional(),
   crewPlacementOpen: z.boolean().optional(),
+  // Every computer country on Hard and up plays the Crew strategy, not only
+  // the ones a viewer placed.
+  crewSharp: z.boolean().optional(),
   maxPlayers: zb.uint().optional(),
   // OFM: allowlist of publicIds allowed to join (admin-only, see create_game).
   allowedPublicIds: z.array(z.string()).max(200).optional(),

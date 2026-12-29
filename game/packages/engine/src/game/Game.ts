@@ -4,6 +4,7 @@ import {
   AllPlayers,
   BuildableUnit,
   Cell,
+  Difficulty,
   EmojiMessage,
   GameUpdates,
   Gold,
@@ -337,6 +338,10 @@ export interface Player extends PlayerLike {
   lastTileChange(): Tick;
   /** Counter bumped on every ownership change of one of this player's tiles (also when its border set can change). */
   tileChangeVersion(): number;
+
+  /** How well a computer country plays; null follows the match difficulty. */
+  crewBrain(): Difficulty | null;
+  setCrewBrain(level: Difficulty | null): void;
 
   isDisconnected(): boolean;
   markDisconnected(

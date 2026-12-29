@@ -22,8 +22,13 @@ function safeReturn(value: string | null, base: string): string {
   if (!inside) return "/crew-conquest";
   const path = url.pathname.slice(base.length);
   if (path === "/host-control") return base + path;
-  if (path === "/" && url.search === "?crewAction=solo")
-    return base + "/?crewAction=solo";
+  if (
+    path === "/" &&
+    /^\?crewAction=solo(?:&level=(?:easy|medium|hard|impossible))?$/.test(
+      url.search,
+    )
+  )
+    return base + "/" + url.search;
   if (/^\/(?:w0\/)?game\/[A-Za-z0-9]{8,10}$/.test(path))
     return base + path + "?lobby";
   return "/crew-conquest";

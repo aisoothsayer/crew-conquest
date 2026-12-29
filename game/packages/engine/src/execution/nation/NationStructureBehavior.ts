@@ -25,7 +25,13 @@ import type {
 import { ConstructionExecution } from "../ConstructionExecution";
 import { UpgradeStructureExecution } from "../UpgradeStructureExecution";
 import { nearestTileDist, nearestTileDistCapped } from "../Util";
-import { crewSoloNuclearReserve, usesCrewStrategy } from "./CrewBotStrategy";
+import {
+  crewBrain,
+  crewSoloNuclearReserve,
+  facesSilo,
+  playsSharp,
+  usesCrewStrategy,
+} from "./CrewBotStrategy";
 import { randTerritoryTileArray } from "./NationUtils";
 
 /**
@@ -232,10 +238,17 @@ export class NationStructureBehavior {
     return built;
   }
 
+  private isCrewBuilder(): boolean {
+    return (
+      usesCrewStrategy(this.game, this.player) ||
+      playsSharp(this.game, this.player)
+    );
+  }
+
   private isCrewPlacedBot(): boolean {
     return (
       this.player.type?.() === PlayerType.Nation &&
-      this.player.clientID?.() != null
+      ((this.player.clientID?.() ?? null) !== null || this.isCrewBuilder())
     );
   }
 
@@ -329,7 +342,7 @@ export class NationStructureBehavior {
    * Does not touch placementsCount or lastStructureTick.
    */
   private tryBuildDefensePost(): boolean {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (difficulty === Difficulty.Easy) return false;
     if (difficulty === Difficulty.Medium && !this.random.chance(2))
       return false;
@@ -375,7 +388,7 @@ export class NationStructureBehavior {
   }
 
   private defensePostNeeded(): boolean {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (difficulty === Difficulty.Easy) return false;
     const attacks = this.player.incomingAttacks();
     if (attacks.length === 0) return false;
@@ -593,7 +606,7 @@ export class NationStructureBehavior {
 
     // High-starting-gold Hard/Impossible nations build a SAM first so their
     // next structures get SAM coverage and aren't clustered under the same nuke target.
-    const { difficulty } = config.gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     // Opening growth comes before the upstream high-gold SAM-first policy.
     if (
       this.isCrewPlacedBot() &&
@@ -603,17 +616,10 @@ export class NationStructureBehavior {
     ) {
       return true;
     }
-    if (usesCrewStrategy(this.game, this.player) && cityCount > 0) {
+    if (this.isCrewBuilder() && cityCount > 0) {
       // Capacity when actually crowded, trade otherwise. Reserve nuclear
       // protection for a real silo threat rather than only a city-count ratio.
-      const rivalSilo = this.game
-        .players()
-        .some(
-          (p) =>
-            p !== this.player &&
-            !this.player.isFriendly(p) &&
-            p.units(UnitType.MissileSilo).some((u) => !u.isUnderConstruction()),
-        );
+      const rivalSilo = facesSilo(this.game, this.player);
       if (
         rivalSilo &&
         missileSilosEnabled &&
@@ -621,10 +627,12 @@ export class NationStructureBehavior {
         (!config.isUnitDisabled(UnitType.AtomBomb) ||
           !config.isUnitDisabled(UnitType.HydrogenBomb) ||
           !config.isUnitDisabled(UnitType.MIRV)) &&
-        this.player.unitsOwned(UnitType.SAMLauncher) === 0 &&
-        this.maybeSpawnStructure(UnitType.SAMLauncher)
-      )
-        return true;
+        this.player.unitsOwned(UnitType.SAMLauncher) === 0
+      ) {
+        // A sharp country saves for it rather than spend on something else.
+        if (this.maybeSpawnStructure(UnitType.SAMLauncher)) return true;
+        if (playsSharp(this.game, this.player)) return false;
+      }
       // Once the opening economy exists, buy the first silo before optional
       // expansion. Failure to afford it means saving, not buying another city.
       if (
@@ -785,7 +793,7 @@ export class NationStructureBehavior {
     hasCoastalTiles: boolean,
   ): boolean {
     const gameConfig = this.game.config();
-    const { difficulty } = gameConfig.gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     const ratios = getStructureRatios(difficulty);
     const config = ratios[type];
     if (config === undefined) {
@@ -900,7 +908,7 @@ export class NationStructureBehavior {
     // still holds: until then, whatever is due before the next city is cheaper than that city.
     if (
       this.cityCount() < CITIES_BEFORE_SAVING &&
-      this.game.config().gameConfig().difficulty !== Difficulty.Easy
+      crewBrain(this.game, this.player) !== Difficulty.Easy
     ) {
       return realCost;
     }
@@ -911,7 +919,7 @@ export class NationStructureBehavior {
     if (type === UnitType.City) {
       increasePerOwned = CITY_PERCEIVED_COST_INCREASE_PER_OWNED;
     } else {
-      const { difficulty } = this.game.config().gameConfig();
+      const difficulty = crewBrain(this.game, this.player);
       const ratios = getStructureRatios(difficulty);
       const config = ratios[type];
       increasePerOwned = config?.perceivedCostIncreasePerOwned ?? 0.1;
@@ -1011,7 +1019,7 @@ export class NationStructureBehavior {
     }
 
     // Based on difficulty, chance to just pick a random structure
-    const { difficulty } = game.config().gameConfig();
+    const difficulty = crewBrain(game, this.player);
     let randomChance: number;
     switch (difficulty) {
       case Difficulty.Easy:
@@ -1097,7 +1105,7 @@ export class NationStructureBehavior {
     for (const t of tiles) {
       if (
         type === UnitType.Factory &&
-        usesCrewStrategy(this.game, this.player) &&
+        this.isCrewBuilder() &&
         this.computeConnectivityScore(
           t,
           this.getOrBuildReachableStations(),
@@ -1130,7 +1138,7 @@ export class NationStructureBehavior {
         const comp = this.game.getWaterComponent(neighbor);
         if (comp === null || !shared.has(comp)) continue;
         // Skip tiny lakes that are too small for meaningful port use (not on Easy).
-        const { difficulty } = this.game.config().gameConfig();
+        const difficulty = crewBrain(this.game, this.player);
         if (difficulty !== Difficulty.Easy) {
           const size = this.game.getWaterComponentSize(neighbor);
           if (size !== null && size < MIN_PORT_WATER_COMPONENT_SIZE) continue;
@@ -1250,7 +1258,7 @@ export class NationStructureBehavior {
     const { borderSpacing, structureSpacing } = this.spacingConstants();
     const stationRange = game.config().trainStationMaxRange();
     const stationRangeSquared = stationRange * stationRange;
-    const { difficulty } = game.config().gameConfig();
+    const difficulty = crewBrain(game, player);
     const useConnectionScore = this.shouldUseConnectivityScore(difficulty);
 
     const reachableStations = useConnectionScore
@@ -1310,7 +1318,7 @@ export class NationStructureBehavior {
    * to determine the best placement for factories and cities.
    */
   private shouldUseConnectivityScore(difficulty: Difficulty): boolean {
-    if (usesCrewStrategy(this.game, this.player)) return true;
+    if (this.isCrewBuilder()) return true;
     let randomChance: number;
     switch (difficulty) {
       case Difficulty.Easy:
@@ -1387,7 +1395,7 @@ export class NationStructureBehavior {
           weight: selfWeight,
         });
       } else if (
-        usesCrewStrategy(game, player) &&
+        (usesCrewStrategy(game, player) || playsSharp(game, player)) &&
         !unit.isUnderConstruction()
       ) {
         // A first factory activates nearby cities/ports as rail stations;
@@ -1475,7 +1483,7 @@ export class NationStructureBehavior {
     const { borderSpacing, structureSpacing } = this.spacingConstants();
     const stationRange = game.config().trainStationMaxRange();
     const stationRangeSquared = stationRange * stationRange;
-    const { difficulty } = game.config().gameConfig();
+    const difficulty = crewBrain(game, player);
     const useConnectionScore = this.shouldUseConnectivityScore(difficulty);
 
     const reachableStations = useConnectionScore
@@ -1539,7 +1547,7 @@ export class NationStructureBehavior {
     const otherUnits = player.units(UnitType.SAMLauncher);
     const { borderSpacing, structureSpacing } = this.spacingConstants();
 
-    const { difficulty } = game.config().gameConfig();
+    const difficulty = crewBrain(game, player);
     const weightByLevel =
       difficulty === Difficulty.Hard || difficulty === Difficulty.Impossible;
 

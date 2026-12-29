@@ -831,11 +831,14 @@ export class SinglePlayerModal extends BaseModal {
     await this.startGame();
   }
 
-  public async startCrewPractice(): Promise<void> {
+  public async startCrewPractice(
+    difficulty: Difficulty = Difficulty.Medium,
+  ): Promise<void> {
     void prewarmCosmetics();
     this.crewBotSimulation = false;
     this.crewManualBots = false;
     this.resetOptions();
+    this.selectedDifficulty = difficulty;
     this.selectedMap = GameMapType.UnitedStates;
     this.compactMap = true;
     this.bots = 48;
@@ -1382,6 +1385,9 @@ export class SinglePlayerModal extends BaseModal {
                 gameMode: this.gameMode,
                 playerTeams: this.teamCount,
                 difficulty: this.selectedDifficulty,
+                ...(process.env.CREW_TWITCH_ONLY === "true"
+                  ? { crewSharp: true }
+                  : {}),
                 maxTimerValue: finalMaxTimerValue,
                 bots:
                   this.crewBotSimulation && this.crewManualBots ? 0 : this.bots,

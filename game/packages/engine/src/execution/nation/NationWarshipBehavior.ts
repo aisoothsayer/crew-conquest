@@ -21,10 +21,14 @@ import type {
   SnapshotWriter,
 } from "../../snapshot/SnapshotContext";
 import { ConstructionExecution } from "../ConstructionExecution";
+import { crewBrain, playsSharp } from "./CrewBotStrategy";
 import {
   EMOJI_WARSHIP_RETALIATION,
   NationEmojiBehavior,
 } from "./NationEmojiBehavior";
+
+/** Warships a sharp country keeps at sea of its own accord. */
+const SHARP_FLEET = 3;
 
 export class NationWarshipBehavior {
   // Track our transport ships we currently own
@@ -79,14 +83,17 @@ export class NationWarshipBehavior {
     if (this.game.config().isUnitDisabled(UnitType.Warship)) {
       return false;
     }
-    if (!this.random.chance(50)) {
+    // A sharp country keeps a fleet at sea instead of a rare single ship.
+    const sharp = playsSharp(this.game, this.player);
+    if (!this.random.chance(sharp ? 4 : 50)) {
       return false;
     }
     const ports = this.player.units(UnitType.Port);
     const ships = this.player.units(UnitType.Warship);
+    const wanted = sharp ? Math.min(SHARP_FLEET, ports.length) : 1;
     if (
       ports.length > 0 &&
-      ships.length === 0 &&
+      ships.length < wanted &&
       this.player.gold() > this.cost(UnitType.Warship)
     ) {
       const port = this.random.randElement(ports);
@@ -281,7 +288,7 @@ export class NationWarshipBehavior {
       return;
     }
 
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     // In Easy never retaliate. In Medium retaliate with 15% chance. Hard with 50%, Impossible with 80%.
     if (
       (difficulty === Difficulty.Medium && this.random.nextInt(0, 100) < 15) ||
@@ -305,7 +312,7 @@ export class NationWarshipBehavior {
   // Hard as many ships as they have, Impossible one more
   clearSeaLane(blocker: Unit): void {
     if (this.game.config().isUnitDisabled(UnitType.Warship)) return;
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     const target = blocker.tile();
     const fleet = this.hostileWarshipsNear(target);
     let wanted: number;
@@ -442,7 +449,7 @@ export class NationWarshipBehavior {
     }
 
     // Only the smart nations can do this
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (
       difficulty !== Difficulty.Hard &&
       difficulty !== Difficulty.Impossible

@@ -40,10 +40,11 @@ import { AttackExecution } from "../AttackExecution";
 import { DonateTroopsExecution } from "../DonateTroopExecution";
 import {
   crewAttackBudget,
+  crewBrain,
   crewLandAttackScore,
   shouldCrewCounterattack,
-  usesCrewStrategy,
   usesCrewSoloAggression,
+  usesCrewStrategy,
 } from "../nation/CrewBotStrategy";
 import { NationAllianceBehavior } from "../nation/NationAllianceBehavior";
 import {
@@ -406,7 +407,7 @@ export class AiAttackBehavior {
     borderingFriends: Player[],
     borderingEnemies: Player[],
   ) {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
 
     // Hard & Impossible: answer attacks right away, even below the reserve and trigger ratios
     if (
@@ -448,7 +449,7 @@ export class AiAttackBehavior {
     borderingFriends: Player[],
     borderingEnemies: Player[],
   ): Array<() => boolean> {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
 
     // Target groups, tried in order and each sorted by troops (ascending). Hard & Impossible
     // without a land front weigh every enemy within boat range across the water alongside
@@ -740,7 +741,7 @@ export class AiAttackBehavior {
       !shouldCrewCounterattack(this.player, attacker, this.game)
     )
       return false;
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (
       (difficulty === Difficulty.Hard ||
         difficulty === Difficulty.Impossible) &&
@@ -755,7 +756,7 @@ export class AiAttackBehavior {
   // Hard & Impossible keep their troops home while under attack, Medium only sometimes
   private holdsBoatsUnderAttack(): boolean {
     if (this.findIncomingAttackPlayer() === null) return false;
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     switch (difficulty) {
       case Difficulty.Easy:
         return false;
@@ -811,7 +812,7 @@ export class AiAttackBehavior {
     ) {
       return null;
     }
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (
       difficulty === Difficulty.Hard ||
       difficulty === Difficulty.Impossible
@@ -869,7 +870,7 @@ export class AiAttackBehavior {
   }
 
   private getBotAttackMaxParallelism(): number {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     switch (difficulty) {
       case Difficulty.Easy:
         return 1;
@@ -1295,7 +1296,7 @@ export class AiAttackBehavior {
     }
 
     // Prevent attacking of humans on lower difficulties
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (difficulty === Difficulty.Easy && this.random.nextInt(0, 4) !== 0) {
       return false;
     }
@@ -1316,7 +1317,7 @@ export class AiAttackBehavior {
       return false;
     // Nations under attack may retaliate freely
     if (this.player.incomingAttacks().length > 0) return false;
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     return (
       (difficulty === Difficulty.Hard ||
         difficulty === Difficulty.Impossible) &&
@@ -1355,7 +1356,7 @@ export class AiAttackBehavior {
     if (this.game.config().gameConfig().gameMode === GameMode.Team)
       return Infinity;
 
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     let retainFraction: number;
     switch (difficulty) {
       case Difficulty.Hard:
@@ -1515,7 +1516,7 @@ export class AiAttackBehavior {
 
   // Hard & Impossible boat a tiny force and attack by land as soon as it lands
   private landsBeachheads(): boolean {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     return (
       this.player.type() === PlayerType.Nation &&
       (difficulty === Difficulty.Hard || difficulty === Difficulty.Impossible)
@@ -1620,7 +1621,7 @@ export class AiAttackBehavior {
     tried: TileRef,
     warships: Unit[],
   ): TileRef[] {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     let count: number;
     switch (difficulty) {
       case Difficulty.Easy:
@@ -1696,7 +1697,7 @@ export class AiAttackBehavior {
     const landing =
       targetTransportTile(this.game, this.player, target) ?? target;
     const direct = this.game.manhattanDist(launch, landing);
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (
       this.player.type() === PlayerType.Bot ||
       difficulty === Difficulty.Easy
@@ -1755,7 +1756,7 @@ export class AiAttackBehavior {
 
   // Hard & Impossible don't sail further than this to attack someone
   private maxBoatRoute(): number {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     switch (difficulty) {
       case Difficulty.Easy:
       case Difficulty.Medium:
@@ -1800,7 +1801,7 @@ export class AiAttackBehavior {
     landFront: boolean,
   ): void {
     if (this.warshipBehavior === undefined) return;
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (
       difficulty !== Difficulty.Hard &&
       difficulty !== Difficulty.Impossible
@@ -1825,7 +1826,7 @@ export class AiAttackBehavior {
   }
 
   private calculateBotAttackTroops(target: Player, maxTroops: number): number {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     if (difficulty === Difficulty.Easy) {
       return maxTroops;
     }
@@ -1860,7 +1861,7 @@ export class AiAttackBehavior {
     }
 
     // Skip donating based on difficulty
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     switch (difficulty) {
       case Difficulty.Easy:
         // Easy nations don't donate

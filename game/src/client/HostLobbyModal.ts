@@ -1157,10 +1157,10 @@ export class HostLobbyModal extends BaseModal {
         args?.crewMode === "viewer-bots" ? "viewer-bots" : "active";
       this.selectedMap = GameMapType.UnitedStates;
       this.crewPlacementOpen = true;
+      this.selectedDifficulty = Difficulty.Hard;
       if (this.crewMode === "viewer-bots") {
         this.bots = 0;
         this.nations = 0;
-        this.selectedDifficulty = Difficulty.Hard;
       }
       this.restoreConfigOnArrival = true;
     }

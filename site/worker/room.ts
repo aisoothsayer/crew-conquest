@@ -341,11 +341,12 @@ export class CrewRoom extends DurableObject<Env> {
                 crewMode: mode,
                 crewPlacementOpen: true,
                 anonymizeNames: false,
+                crewSharp: true,
+                difficulty: Difficulty.Hard,
                 ...(mode === "viewer-bots"
                   ? {
                       bots: 0,
                       nations: "disabled" as const,
-                      difficulty: Difficulty.Hard,
                     }
                   : {}),
               },

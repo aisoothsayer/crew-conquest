@@ -9,11 +9,66 @@ import {
 import { log } from "@openfront/engine-lib/DetMath";
 import { Game, Player } from "../../game/Game";
 
+/** The level this country plays at: its own when it has one, else the match's. */
+export function crewBrain(game: Game, player: Player): Difficulty {
+  return player.crewBrain?.() ?? game.config().gameConfig().difficulty;
+}
+
+/**
+ * Sharp countries (config.crewSharp, above Easy) act more often, open with
+ * cities and trade, buy missile defense once somebody has a silo, and sail a
+ * fleet. They pick whom to invade like any other country: the older Crew
+ * choices below lost to that when both played the same match, see
+ * tests/perf/crew/ComputerPlayers.ts. Same troops, gold and rules as before.
+ */
+export function playsSharp(game: Game, player: Player): boolean {
+  return (
+    player.type?.() === PlayerType.Nation &&
+    game.config().gameConfig().crewSharp === true &&
+    crewBrain(game, player) !== Difficulty.Easy
+  );
+}
+
+const STRIKE_PHASE_TICKS = 450;
+const CITIES_BEFORE_STRIKES = 4;
+
+/**
+ * Once its economy stands, a sharp country pays the real price for bombs in
+ * every other stretch of 45 seconds, on its own clock, instead of always
+ * saving for the biggest one. In between it builds: countries that struck
+ * without a break ran out of cities and lost.
+ */
+export function strikesNow(game: Game, player: Player): boolean {
+  return (
+    playsSharp(game, player) &&
+    player.unitsOwned(UnitType.City) >= CITIES_BEFORE_STRIKES &&
+    Math.floor((game.ticks() + player.smallID() * 137) / STRIKE_PHASE_TICKS) %
+      2 ===
+      0
+  );
+}
+
+/** Somebody unfriendly has a finished silo, so a bomb can come at any time. */
+export function facesSilo(game: Game, player: Player): boolean {
+  return game
+    .players()
+    .some(
+      (p) =>
+        p !== player &&
+        !player.isFriendly(p) &&
+        p.units(UnitType.MissileSilo).some((u) => !u.isUnderConstruction()),
+    );
+}
+
 /** Guide-informed choices use the actual combat rules, not guide cost tables. */
 export function usesCrewStrategy(game: Game, player: Player): boolean {
-  if (player.type?.() !== PlayerType.Nation || player.clientID?.() == null)
+  if (player.type?.() !== PlayerType.Nation) return false;
+  if (
+    (player.clientID?.() ?? null) === null ||
+    game.config().gameConfig().crewSharp
+  )
     return false;
-  const difficulty = game.config().gameConfig().difficulty;
+  const difficulty = crewBrain(game, player);
   return difficulty === Difficulty.Hard || difficulty === Difficulty.Impossible;
 }
 

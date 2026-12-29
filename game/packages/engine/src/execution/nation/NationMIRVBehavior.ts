@@ -21,6 +21,7 @@ import type {
 } from "../../snapshot/SnapshotContext";
 import { MirvExecution } from "../MIRVExecution";
 import { calculateTerritoryCenter } from "../Util";
+import { crewBrain } from "./CrewBotStrategy";
 import {
   EMOJI_NUKE,
   NationEmojiBehavior,
@@ -63,7 +64,7 @@ export class NationMIRVBehavior {
   }
 
   private get hesitationOdds(): number {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     switch (difficulty) {
       case Difficulty.Easy:
         return 2; // More likely to hesitate
@@ -83,7 +84,7 @@ export class NationMIRVBehavior {
   // alignment only: the win check divides by non-fallout land and its bar
   // sinks during overtime; this divides by all land and stays fixed.
   private get victoryDenialThresholdPercent(): number {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     switch (difficulty) {
       case Difficulty.Easy:
         return 75; // Only react right before the game ends (80%)
@@ -99,7 +100,7 @@ export class NationMIRVBehavior {
   }
 
   private get steamrollCityGapMultiplier(): number {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     switch (difficulty) {
       case Difficulty.Easy:
         return 2; // Needs larger gap to trigger
@@ -115,7 +116,7 @@ export class NationMIRVBehavior {
   }
 
   private get steamrollMinLeaderCities(): number {
-    const { difficulty } = this.game.config().gameConfig();
+    const difficulty = crewBrain(this.game, this.player);
     switch (difficulty) {
       case Difficulty.Easy:
         return 20; // Needs more cities to trigger

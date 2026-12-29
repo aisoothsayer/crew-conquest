@@ -22,6 +22,7 @@ import type {
   SnapshotWriter,
 } from "../../snapshot/SnapshotContext";
 import { EmojiExecution } from "../EmojiExecution";
+import { crewBrain } from "./CrewBotStrategy";
 
 const emojiId = (e: (typeof flattenedEmojiTable)[number]) =>
   flattenedEmojiTable.indexOf(e);
@@ -361,7 +362,7 @@ export function respondToEmoji(
   }
 
   if (["🕊️", "🏳️", "❤️", "🥰", "👏"].includes(emojiString)) {
-    if (game.config().gameConfig().difficulty === Difficulty.Easy) {
+    if (crewBrain(game, recipient) === Difficulty.Easy) {
       recipient.updateRelation(sender, 15);
     }
     game.addExecution(
