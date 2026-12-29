@@ -9,7 +9,6 @@ export interface Env {
   // Where the game sits: https://dannyisstuckonline.com and /crew-conquest/play
   CREW_ORIGIN: string;
   CREW_BASE: string;
-  CREW_HOST_TWITCH_ID: string;
 }
 
 // Only pages inside the game can be returned to after sign-in.
@@ -78,6 +77,22 @@ export default {
             ? "/app.html"
             : null;
     if (!page) return new Response("Not found", { status: 404 });
+    // Switched off on the website, or open to Danny only: everybody else goes
+    // to the game's page there, which says so. The stream view signs nobody in.
+    if (page !== "/watch.html" && !url.searchParams.has("obs")) {
+      const cookie = request.headers.get("Cookie") ?? "";
+      const answer = await env.SITE.fetch(
+        new Request(new URL("/api/game-identity", env.CREW_ORIGIN), {
+          headers: { Cookie: cookie },
+          redirect: "manual",
+          signal: AbortSignal.timeout(8000),
+        }),
+      ).catch(() => null);
+      const seen = answer?.ok
+        ? ((await answer.json()) as { open?: boolean })
+        : null;
+      if (seen?.open !== true) return go("/crew-conquest");
+    }
     const file = await env.ASSETS.fetch(new URL(base + page, url.origin));
     const headers = new Headers(file.headers);
     headers.set("Cache-Control", "no-store");

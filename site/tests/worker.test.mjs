@@ -8,20 +8,18 @@ const user = (id, more = {}) => ({
   user: { id, login: "mia_makes", name: "Mia", avatar: "", ...more },
 });
 
-test("only the host's own Twitch id may run rooms", () => {
-  assert.equal(parseUser(user(HOST), HOST).canHost, true);
-  assert.equal(parseUser(user("1001"), HOST).canHost, false);
-  assert.equal(parseUser(user("1001"), "").canHost, false);
-  assert.equal(parseUser(user("1001", { canHost: true }), HOST).canHost, false);
+test("only the person the website calls the host may run rooms", () => {
+  assert.equal(parseUser(user(HOST)).canHost, false);
+  assert.equal(parseUser(user(HOST, { host: true })).canHost, true);
+  assert.equal(parseUser(user("1001", { host: "yes" })).canHost, false);
 });
 
 test("a missing or odd sign-in answer is nobody", () => {
   for (const bad of [null, {}, { user: null }, user("0"), user("x"), user(5)])
-    assert.equal(parseUser(bad, HOST), null);
-  assert.equal(parseUser(user("7", { login: "no spaces" }), HOST), null);
+    assert.equal(parseUser(bad), null);
+  assert.equal(parseUser(user("7", { login: "no spaces" })), null);
   assert.equal(
-    parseUser(user("7", { avatar: "https://elsewhere.example/a.png" }), HOST)
-      .avatar,
+    parseUser(user("7", { avatar: "https://elsewhere.example/a.png" })).avatar,
     "",
   );
 });
@@ -29,7 +27,7 @@ test("a missing or odd sign-in answer is nobody", () => {
 test("a ticket works, then runs out, and cannot be changed", () => {
   let now = Date.now();
   const tickets = new Tickets("one", () => now);
-  const ticket = tickets.issue(parseUser(user("7"), HOST));
+  const ticket = tickets.issue(parseUser(user("7")));
   assert.equal(tickets.verify(ticket).role, "crew-viewer");
   assert.equal(new Tickets("two", () => now).verify(ticket), null);
   const [head, body, sign] = ticket.split(".");
@@ -54,8 +52,8 @@ test("the stream view gets a watch-only ticket for one match", () => {
 
 test("the admin key belongs to one person", () => {
   const tickets = new Tickets("one");
-  const dan = parseUser(user(HOST), HOST);
-  const mia = parseUser(user("7"), HOST);
+  const dan = parseUser(user(HOST, { host: true }));
+  const mia = parseUser(user("7"));
   assert.equal(tickets.csrfMatches(dan, tickets.csrf(dan)), true);
   assert.equal(tickets.csrfMatches(dan, tickets.csrf(mia)), false);
   assert.equal(tickets.csrfMatches(dan, null), false);

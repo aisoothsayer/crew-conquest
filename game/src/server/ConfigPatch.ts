@@ -13,6 +13,7 @@ const COPIED_KEYS = [
   "gameMap",
   "crewMode",
   "crewPlacementOpen",
+  "crewVersus",
   "gameMapSize",
   "difficulty",
   "nations",

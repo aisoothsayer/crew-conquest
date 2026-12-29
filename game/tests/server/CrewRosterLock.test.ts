@@ -152,9 +152,9 @@ test("a host can sit out while two viewers play, and the OBS client receives no 
     second.clientID,
   ]);
 });
-test("Start refuses an unplaced human and OBS cannot send game or host actions", async () => {
+test("Start waits for Danny's own point and OBS cannot send game or host actions", async () => {
   const { game, host, viewer } = fixture();
-  viewer.botSpawn = undefined;
+  host.botSpawn = undefined;
   expect(
     game.handleIntent(
       { type: "toggle_game_start_timer" },
@@ -166,7 +166,7 @@ test("Start refuses an unplaced human and OBS cannot send game or host actions",
       },
     ).status,
   ).toBe(409);
-  viewer.botSpawn = { x: 170, y: 140 };
+  host.botSpawn = { x: 300, y: 240 };
   game.prestart();
   game.start();
   const observer = makeClient({ persistentID: "obs", role: "crew-observer" });
@@ -219,4 +219,38 @@ test("the selected roster survives a countdown disconnect and configuration stay
     viewer.clientID,
   ]);
   expect(game.rejoinClient(makeClient().ws, viewer.persistentID)).toBe(true);
+});
+
+const press = (game: ReturnType<typeof makeGame>, clientID: string) =>
+  game.handleIntent(
+    { type: "toggle_game_start_timer" },
+    { clientID, isLobbyCreator: true, isAdmin: false, isAdminBot: false },
+  ).status;
+
+test("a viewer who never picked a point watches; cancelling gives the seat back", () => {
+  const { game, host, viewer } = fixture();
+  viewer.botSpawn = undefined;
+  expect(press(game, host.clientID)).toBe(200);
+  expect(viewer.spectator).toBe(true);
+  expect(press(game, host.clientID)).toBe(200);
+  expect(viewer.spectator).toBe(false);
+  host.botSpawn = undefined;
+  viewer.botSpawn = { x: 170, y: 140 };
+  expect(press(game, host.clientID)).toBe(409);
+});
+
+test("Danny against chat: he is alone on one side, viewers share the other", () => {
+  const { game, host, viewer } = fixture();
+  game.updateGameConfig({ crewVersus: true });
+  expect(game.gameConfig.gameMode).toBe("Team");
+  expect(press(game, host.clientID)).toBe(200);
+  game.prestart();
+  game.start();
+  const start = mockWsOf(viewer)
+    .sent()
+    .find((m) => m.type === "start") as any;
+  const side = (id: string) =>
+    start.gameStartInfo.players.find((p: any) => p.clientID === id).teamIndex;
+  expect(side(host.clientID)).toBe(0);
+  expect(side(viewer.clientID)).toBe(1);
 });

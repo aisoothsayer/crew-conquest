@@ -72,11 +72,11 @@ import { getMapName } from "./Utils";
 @customElement("host-lobby-modal")
 export class HostLobbyModal extends BaseModal {
   @state() private crewMode: "active" | "viewer-bots" = "active";
+  @state() private crewVersus = false;
   @state() private crewPlacementOpen = false;
   @state() private crewClientID = "";
   @state() private selectedMap: GameMapType = GameMapType.World;
   @state() private selectedDifficulty: Difficulty = Difficulty.Easy;
-  private crewActiveDifficulty: Difficulty | undefined;
   @state() private nations: number = 0;
   @state() private defaultNationCount: number = 0;
   @state() private gameMode: GameMode = GameMode.FFA;
@@ -176,6 +176,7 @@ export class HostLobbyModal extends BaseModal {
     }
     this.crewClientID = event.myClientID;
     this.crewMode = lobby.gameConfig?.crewMode ?? "active";
+    this.crewVersus = lobby.gameConfig?.crewVersus === true;
     this.crewPlacementOpen = lobby.gameConfig?.crewPlacementOpen ?? false;
     if (this.restoreConfigOnArrival && lobby.gameConfig) {
       this.restoreConfigOnArrival = false;
@@ -682,19 +683,25 @@ export class HostLobbyModal extends BaseModal {
           ${process.env.CREW_TWITCH_ONLY === "true"
             ? html`<section class="mb-6 rounded-xl border border-white/20 p-4">
                 <h3>${translateText("crew.mode_heading")}</h3>
-                <div class="flex gap-3 my-3">
-                  <button
-                    aria-pressed=${this.crewMode === "active"}
-                    @click=${() => this.selectCrewMode("active")}
-                  >
-                    ${translateText("crew.active_mode")}
-                  </button>
-                  <button
-                    aria-pressed=${this.crewMode === "viewer-bots"}
-                    @click=${() => this.selectCrewMode("viewer-bots")}
-                  >
-                    ${translateText("crew.viewer_bot_mode")}
-                  </button>
+                <div class="grid gap-3 my-3 sm:grid-cols-3">
+                  ${(["together", "versus", "computers"] as const).map(
+                    (choice) =>
+                      html`<button
+                        class="rounded-lg border px-4 py-3 text-left ${this
+                          .crewChoice === choice
+                          ? "border-yellow-300 bg-yellow-300/20"
+                          : "border-white/30 bg-black/30"}"
+                        aria-pressed=${this.crewChoice === choice}
+                        @click=${() => this.selectCrewChoice(choice)}
+                      >
+                        <strong class="block"
+                          >${translateText(`crew.mode_${choice}`)}</strong
+                        >
+                        <span class="block text-sm text-white/70"
+                          >${translateText(`crew.mode_${choice}_help`)}</span
+                        >
+                      </button>`,
+                  )}
                 </div>
                 ${this.crewMode === "active"
                   ? html` <h3>Starting positions</h3>
@@ -758,7 +765,8 @@ export class HostLobbyModal extends BaseModal {
                         ${this.clients.filter((c) => c.botSpawn && !c.spectator)
                           .length}
                         players ready. You can start without a second human.
-                        Each player must choose a starting point first.
+                        Anybody who has not picked a point yet watches this
+                        round.
                       </p>`
                   : nothing}
                 ${this.crewMode === "viewer-bots"
@@ -1352,7 +1360,7 @@ export class HostLobbyModal extends BaseModal {
     // Reset all transient form state to ensure clean slate
     this.selectedMap = GameMapType.World;
     this.selectedDifficulty = Difficulty.Easy;
-    this.crewActiveDifficulty = undefined;
+    this.crewVersus = false;
     this.nations = 0;
     this.defaultNationCount = 0;
     this.gameMode = GameMode.FFA;
@@ -1433,18 +1441,19 @@ export class HostLobbyModal extends BaseModal {
     void this.handleMapSelection(customEvent.detail.map);
   };
 
-  private selectCrewMode(mode: "active" | "viewer-bots"): void {
-    if (mode === this.crewMode) return;
-    if (mode === "viewer-bots") {
-      this.crewActiveDifficulty = this.selectedDifficulty;
-      this.selectedDifficulty = Difficulty.Hard;
-    } else {
-      this.selectedDifficulty =
-        this.crewActiveDifficulty ?? this.selectedDifficulty;
-      this.crewActiveDifficulty = undefined;
-    }
-    this.crewMode = mode;
-    this.crewPlacementOpen = mode === "active";
+  private get crewChoice(): "together" | "versus" | "computers" {
+    if (this.crewMode === "viewer-bots") return "computers";
+    return this.crewVersus ? "versus" : "together";
+  }
+
+  private selectCrewChoice(choice: "together" | "versus" | "computers"): void {
+    if (choice === this.crewChoice) return;
+    this.crewMode = choice === "computers" ? "viewer-bots" : "active";
+    this.crewVersus = choice === "versus";
+    this.crewPlacementOpen = this.crewMode === "active";
+    this.gameMode = this.crewVersus ? GameMode.Team : GameMode.FFA;
+    this.teamCount = 2;
+    this.donateGold = this.donateTroops = this.crewVersus;
     void this.putGameConfig();
   }
 
@@ -2002,6 +2011,7 @@ export class HostLobbyModal extends BaseModal {
               ? {
                   crewMode: this.crewMode,
                   crewPlacementOpen: this.crewPlacementOpen,
+                  crewVersus: this.crewVersus,
                 }
               : {}),
             gameMap: this.selectedMap,

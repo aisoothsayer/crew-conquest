@@ -128,7 +128,7 @@ export class CrewRoom extends DurableObject<Env> {
         }),
       );
       if (!response.ok) throw new Refused(503, "Sign-in is unavailable.");
-      return parseUser(await response.json(), this.env.CREW_HOST_TWITCH_ID);
+      return parseUser(await response.json());
     })();
     if (this.identities.size >= 500) this.identities.clear();
     this.identities.set(cookies, { until: now + 30_000, user });
@@ -285,7 +285,7 @@ export class CrewRoom extends DurableObject<Env> {
       !UUID.test(String(requestId)) ||
       !["open", "start", "end"].includes(String(action)) ||
       !(roomId === null || ROOM.test(String(roomId))) ||
-      !["active", "viewer-bots"].includes(String(mode))
+      !["active", "versus", "viewer-bots"].includes(String(mode))
     )
       throw new Refused(400, "Invalid Crew command.");
     const fingerprint = JSON.stringify([action, roomId, mode]);
@@ -303,7 +303,7 @@ export class CrewRoom extends DurableObject<Env> {
       )
         throw new Refused(409, "Room changed or closed. Refresh its status.");
       if (action === "open" && !game)
-        this.open({}, mode as "active" | "viewer-bots", owner);
+        this.open({}, mode as "active" | "versus" | "viewer-bots", owner);
       if (action === "start") {
         const outcome = game!.beginCrewRound(owner);
         if (outcome.status !== 200)
@@ -326,7 +326,7 @@ export class CrewRoom extends DurableObject<Env> {
 
   private open(
     config: Record<string, unknown>,
-    mode: "active" | "viewer-bots" | null,
+    mode: "active" | "versus" | "viewer-bots" | null,
     owner: string,
   ) {
     const id = ServerEnv.generateGameIdForWorker(0);
@@ -338,7 +338,8 @@ export class CrewRoom extends DurableObject<Env> {
             : {
                 ...config,
                 gameMap: GameMapType.UnitedStates,
-                crewMode: mode,
+                crewMode: mode === "versus" ? "active" : mode,
+                crewVersus: mode === "versus",
                 crewPlacementOpen: true,
                 anonymizeNames: false,
                 crewSharp: true,

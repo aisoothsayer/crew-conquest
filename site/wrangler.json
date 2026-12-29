@@ -15,7 +15,6 @@
   "vars": {
     "CREW_ORIGIN": "https://dannyisstuckonline.com",
     "CREW_BASE": "/crew-conquest/play",
-    "CREW_HOST_TWITCH_ID": "",
     "CREW_TWITCH_ONLY": "true",
     "GAME_ENV": "dev",
     "NUM_WORKERS": "1",

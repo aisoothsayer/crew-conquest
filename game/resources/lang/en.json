@@ -1,6 +1,6 @@
 {
   "crew": {
-    "bot_difficulty": "Bot difficulty",
+    "bot_difficulty": "Computers",
     "bot_strategy_help": "Solo Hard and Impossible bots attack sooner, vary their targets, and save for silos and useful nuclear strikes after building an opening economy. Starting funds, income, construction and customization follow the normal game rules. Hosted modes keep their existing pace.",
     "bot_win_help": "Win by owning more than 80% of land without fallout. A configured match timer awards the lead; enabled overtime gradually lowers the territory target.",
     "bots_preparing": "Your bots are placed. They will start playing automatically when the countdown ends.",
@@ -41,8 +41,12 @@
     "placement_load_failed": "The placement map could not load. Choose the map again to retry.",
     "placement_invalid": "Choose land farther from the other starting points.",
     "placement_count": "Starting points set: {count}",
-    "active_mode": "Play Together",
-    "viewer_bot_mode": "Bot Free-for-All",
+    "mode_together": "Everybody for themselves",
+    "mode_together_help": "You, chat and the computers all fight each other.",
+    "mode_versus": "Danny against chat",
+    "mode_versus_help": "Chat is one team. You and some computers are the other.",
+    "mode_computers": "Computer free-for-all",
+    "mode_computers_help": "Everybody places one country. The computer plays it.",
     "open_placement": "Open viewer placement",
     "close_placement": "Close viewer placement",
     "viewer_placement_help": "Each Twitch account places one bot. Click again to move yours while placement is open. After Danny starts, the game controls every bot.",

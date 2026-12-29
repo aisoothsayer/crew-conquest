@@ -322,8 +322,10 @@ export class GameServer {
       this.gameConfig.crewMode = "active";
       this.gameConfig.crewPlacementOpen = true;
       this.gameConfig.randomSpawn = false;
+      this.applyCrewVersus();
     }
     if (this.gameConfig.crewMode === "viewer-bots") {
+      this.gameConfig.crewVersus = undefined;
       this.gameConfig.bots = 0;
       this.gameConfig.nations = "disabled";
       this.gameConfig.randomSpawn = false;
@@ -389,9 +391,12 @@ export class GameServer {
     if (
       process.env.CREW_TWITCH_ONLY === "true" &&
       this.gameConfig.crewMode === "active"
-    )
+    ) {
       this.gameConfig.randomSpawn = false;
+      this.applyCrewVersus();
+    }
     if (this.gameConfig.crewMode === "viewer-bots") {
+      this.gameConfig.crewVersus = undefined;
       this.gameConfig.bots = 0;
       this.gameConfig.nations = "disabled";
       this.gameConfig.randomSpawn = false;
@@ -416,6 +421,15 @@ export class GameServer {
     this.markFullIfAutoStarting();
   }
 
+  // Danny against chat only makes sense as two teams.
+  private applyCrewVersus(): void {
+    if (this.gameConfig.crewVersus !== true) return;
+    this.gameConfig.gameMode = GameMode.Team;
+    this.gameConfig.playerTeams = 2;
+    this.gameConfig.donateGold = true;
+    this.gameConfig.donateTroops = true;
+  }
+
   private crewPlacementRevision = 0;
   private crewLockedPlayers: Client[] | null = null;
   private manuallyStopped = false;
@@ -423,7 +437,28 @@ export class GameServer {
   public crewBettingRoster() {
     if (process.env.CREW_TWITCH_ONLY !== "true" || this.isPublic()) return null;
     const players = this.crewLockedPlayers ?? this.crewStartingPlayers();
-    return {roomId:this.id,gameId:this.id+":"+this.createdAt,phase:this.phase()===GamePhase.Finished?"finished":this.hasStarted()?"live":this.startsAt!==undefined?"countdown":"lobby",mode:this.gameConfig.crewMode,players:players.map((c,i)=>({key:c.clientID,participant:c.clientID,name:this.gameConfig.anonymizeNames?"Player "+(i+1):c.username.slice(0,60),computer:this.gameConfig.crewMode==="viewer-bots",connected:this.clients.isConnected(c)}))};
+    return {
+      roomId: this.id,
+      gameId: this.id + ":" + this.createdAt,
+      phase:
+        this.phase() === GamePhase.Finished
+          ? "finished"
+          : this.hasStarted()
+            ? "live"
+            : this.startsAt !== undefined
+              ? "countdown"
+              : "lobby",
+      mode: this.gameConfig.crewMode,
+      players: players.map((c, i) => ({
+        key: c.clientID,
+        participant: c.clientID,
+        name: this.gameConfig.anonymizeNames
+          ? "Player " + (i + 1)
+          : c.username.slice(0, 60),
+        computer: this.gameConfig.crewMode === "viewer-bots",
+        connected: this.clients.isConnected(c),
+      })),
+    };
   }
 
   public crewControlInfo() {
@@ -443,8 +478,7 @@ export class GameServer {
         !this.hasStarted() &&
         this.startsAt === undefined &&
         players.length > 0 &&
-        this.crewReadyToStart() &&
-        ready === players.length,
+        this.crewReadyToStart(),
     };
   }
 
@@ -649,7 +683,7 @@ export class GameServer {
         if (!this.startsAt && !this.crewReadyToStart())
           return finish({
             status: 409,
-            error: "Every player must choose a starting point before Start.",
+            error: "Pick your own starting point first.",
           });
         if (
           !this.startsAt &&
@@ -665,12 +699,15 @@ export class GameServer {
         this.gameConfig.crewPlacementOpen = false;
         if (this.startsAt) {
           this.startsAt = undefined;
+          this.unbench();
           this.crewLockedPlayers = null;
           this.gameConfig.crewPlacementOpen =
             this.gameConfig.crewMode === "active";
         } else {
-          if (process.env.CREW_TWITCH_ONLY === "true")
+          if (process.env.CREW_TWITCH_ONLY === "true") {
+            this.benchUnplaced();
             this.crewLockedPlayers = this.crewStartingPlayers();
+          }
           this.setStartsAt(
             Date.now() + (this.gameConfig.startDelay ?? 0) * 1000,
           );
@@ -1214,10 +1251,28 @@ export class GameServer {
       this.gameConfig.crewMode !== "active"
     )
       return true;
+    // Danny needs his own point if he plays. A viewer who joined and wandered
+    // off must not hold up the show: they watch this round instead.
     const players = this.crewStartingPlayers();
     return (
-      players.length >= 1 && players.every((c) => c.botSpawn !== undefined)
+      players.some((c) => c.botSpawn !== undefined) &&
+      players.every(
+        (c) => c.botSpawn !== undefined || !this.isCreator(c.persistentID),
+      )
     );
+  }
+
+  private crewBenched: Client[] = [];
+  private benchUnplaced(): void {
+    if (this.gameConfig.crewMode !== "active") return;
+    this.crewBenched = this.clients
+      .players()
+      .filter((c) => c.botSpawn === undefined);
+    for (const c of this.crewBenched) c.spectator = true;
+  }
+  private unbench(): void {
+    for (const c of this.crewBenched) c.spectator = false;
+    this.crewBenched = [];
   }
 
   public observerInfo() {
@@ -1709,6 +1764,8 @@ export class GameServer {
   // matchmakingTeams), or undefined when the game isn't matchmade / the
   // client isn't in the assignment.
   private matchmakingTeamIndex(c: Client): number | undefined {
+    if (this.gameConfig.crewVersus === true)
+      return this.isCreator(c.persistentID) ? 0 : 1;
     const publicId = c.publicId;
     if (this.matchmakingTeams === undefined || publicId === undefined) {
       return undefined;

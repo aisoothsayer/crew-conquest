@@ -43,7 +43,7 @@ export class CrewInvite extends LitElement {
           style="border-radius:12px;background:white;padding:8px;image-rendering:pixelated"
       /></a>
       <div class="flex-1 min-w-48">
-        <h3 class="font-bold text-xl mb-2">Bring your crew</h3>
+        <h3 class="font-bold text-xl mb-2">Bring a friend</h3>
         <p class="text-white/70 mb-3">
           Scan the QR or open the link, sign in with Twitch, and join Danny’s
           room.
@@ -58,8 +58,7 @@ export class CrewInvite extends LitElement {
         <copy-button .lobbyId=${this.lobbyId} include-lobby-query></copy-button>
         ${local
           ? html`<p class="text-amber-200/90 text-sm mt-3">
-              Local test invitation: this address works on Danny’s computer.
-              Phone and remote joining will work after public hosting.
+              This is a practice copy. The link only works on this computer.
             </p>`
           : nothing}
       </div>

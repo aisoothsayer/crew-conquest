@@ -22,17 +22,17 @@ function body(modal: any) {
 function clickNamed(container: HTMLElement, text: string) {
   const button = Array.from(
     container.querySelectorAll<HTMLButtonElement>("button"),
-  ).find((b) => b.textContent?.trim() === text);
+  ).find((b) => b.textContent?.trim().startsWith(text));
   expect(button).toBeDefined();
   button!.click();
 }
 
-test("viewer simulation exposes Hard by default, accepts another level and restores active difficulty", () => {
+test("the host picks a way to play, and the chosen difficulty stays", () => {
   vi.stubEnv("CREW_TWITCH_ONLY", "true");
   const modal: any = new HostLobbyModal();
-  modal.selectedDifficulty = Difficulty.Easy;
+  modal.selectedDifficulty = Difficulty.Hard;
   const send = vi.spyOn(modal, "putGameConfig").mockResolvedValue(undefined);
-  clickNamed(body(modal), "crew.viewer_bot_mode");
+  clickNamed(body(modal), "crew.mode_computers");
   const select = body(modal).querySelector<HTMLSelectElement>(
     'select[aria-label="crew.bot_difficulty"]',
   )!;
@@ -45,9 +45,13 @@ test("viewer simulation exposes Hard by default, accepts another level and resto
       'select[aria-label="crew.bot_difficulty"]',
     )?.value,
   ).toBe(Difficulty.Medium);
-  clickNamed(body(modal), "crew.active_mode");
-  expect(modal.selectedDifficulty).toBe(Difficulty.Easy);
-  expect(send).toHaveBeenCalledTimes(3);
+  clickNamed(body(modal), "crew.mode_together");
+  expect(modal.selectedDifficulty).toBe(Difficulty.Medium);
+  clickNamed(body(modal), "crew.mode_versus");
+  expect(modal.crewMode).toBe("active");
+  expect(modal.crewVersus).toBe(true);
+  expect(modal.gameMode).toBe("Team");
+  expect(send).toHaveBeenCalledTimes(4);
 });
 
 test("solo observer defaults to the Hard baseline and restores the practice setting", () => {

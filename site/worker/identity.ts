@@ -52,10 +52,11 @@ export function subjectFor(id: string): string {
   return bytes.toString("base64url");
 }
 
-export function parseUser(value: unknown, hostId: string): CrewUser | null {
+// The website says who is asking, and whether that is Danny.
+export function parseUser(value: unknown): CrewUser | null {
   const user = (value as { user?: Record<string, unknown> } | null)?.user;
   if (!user) return null;
-  const { id, login, name, avatar } = user;
+  const { id, login, name, avatar, host } = user;
   if (typeof id !== "string" || !/^[1-9]\d{0,24}$/.test(id)) return null;
   if (typeof login !== "string" || !/^[a-z0-9_]{1,25}$/.test(login))
     return null;
@@ -68,7 +69,7 @@ export function parseUser(value: unknown, hostId: string): CrewUser | null {
       /^https:\/\/[a-z0-9.-]+\.jtvnw\.net\//.test(avatar)
         ? avatar.slice(0, 1000)
         : "",
-    canHost: hostId !== "" && id === hostId,
+    canHost: host === true,
   };
 }
 

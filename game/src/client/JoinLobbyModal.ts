@@ -259,20 +259,14 @@ export class JoinLobbyModal extends BaseModal {
                 </div>
               `
             : html`
-                ${process.env.CREW_TWITCH_ONLY === "true"
-                  ? html`<crew-invite
-                      .lobbyId=${this.currentLobbyId}
-                      .hiddenCode=${!new UserSettings().lobbyIdVisibility()}
-                    ></crew-invite>`
-                  : nothing}
                 ${process.env.CREW_TWITCH_ONLY !== "true" &&
                 this.gameConfig &&
                 this.gameConfig.crewMode !== "viewer-bots"
                   ? this.renderGameConfig()
                   : html``}
                 ${process.env.CREW_TWITCH_ONLY === "true" && this.gameConfig
-                  ? html`<h3>${getMapName(this.gameConfig.gameMap)}</h3>
-                      <p>
+                  ? html`<p class="text-sm text-white/70">
+                        ${getMapName(this.gameConfig.gameMap)}.
                         ${translateText("crew.bot_difficulty")}:
                         ${translateText(
                           `difficulty.${this.gameConfig.difficulty.toLowerCase()}`,
@@ -281,7 +275,7 @@ export class JoinLobbyModal extends BaseModal {
                       <p>
                         ${this.gameConfig.crewMode === "viewer-bots"
                           ? translateText("crew.viewer_placement_help")
-                          : "Choose your starting point on land. Danny starts when everyone is ready; entry and positions lock at Start."}
+                          : "Tap the map to pick where you start. Danny starts the round when everybody is ready."}
                       </p>
                       <crew-map-placement
                         .map=${this.gameConfig.gameMap}
@@ -329,6 +323,13 @@ export class JoinLobbyModal extends BaseModal {
                       ></lobby-player-view>
                     `
                   : ""}
+                <!-- The map comes first: that is what a player has to do. -->
+                ${process.env.CREW_TWITCH_ONLY === "true"
+                  ? html`<crew-invite
+                      .lobbyId=${this.currentLobbyId}
+                      .hiddenCode=${!new UserSettings().lobbyIdVisibility()}
+                    ></crew-invite>`
+                  : nothing}
               `}
         </div>
 

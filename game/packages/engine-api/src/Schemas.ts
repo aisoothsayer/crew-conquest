@@ -299,6 +299,9 @@ export const GameConfigSchema = z.object({
   randomSpawn: z.boolean(),
   crewMode: z.enum(["active", "viewer-bots"]).optional(),
   crewPlacementOpen: z.boolean().optional(),
+  // Danny on one team, every viewer on the other. Map countries fill up the
+  // smaller side, so he is not alone against a full room.
+  crewVersus: z.boolean().optional(),
   // Every computer country on Hard and up plays the Crew strategy, not only
   // the ones a viewer placed.
   crewSharp: z.boolean().optional(),

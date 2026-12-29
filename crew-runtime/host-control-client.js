@@ -35,7 +35,7 @@
   }
   window.addEventListener('message',event=>{
     const m=event.data;
-    if(event.source!==window.opener||!window.opener||!allowed.has(event.origin)||!m||m.channel!=='danny-game-control'||m.version!==1||m.game!=='crew'||!uuid.test(m.nonce||'')||!uuid.test(m.id||'')||!['status','open','start','end'].includes(m.action)||!(m.roomId===null||/^[A-Za-z0-9]{8,10}$/.test(m.roomId))||!['active','viewer-bots'].includes(m.mode))return;
+    if(event.source!==window.opener||!window.opener||!allowed.has(event.origin)||!m||m.channel!=='danny-game-control'||m.version!==1||m.game!=='crew'||!uuid.test(m.nonce||'')||!uuid.test(m.id||'')||!['status','open','start','end'].includes(m.action)||!(m.roomId===null||/^[A-Za-z0-9]{8,10}$/.test(m.roomId))||!['active','versus','viewer-bots'].includes(m.mode))return;
     if(!binding){if(m.action!=='status')return;binding={origin:event.origin,nonce:m.nonce};}
     if(binding.origin!==event.origin||binding.nonce!==m.nonce)return;
     const fingerprint=JSON.stringify([m.action,m.roomId,m.mode]);const prior=recent.get(m.id);
