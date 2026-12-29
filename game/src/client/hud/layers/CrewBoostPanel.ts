@@ -244,6 +244,8 @@ export class CrewBoostPanel extends LitElement implements Controller {
     const cheapest = Math.min(...b.offers.map((o) => o.price));
     const can = (o?: Offer) =>
       o !== undefined && !this.sending && !b.paused && b.balance >= o.price;
+    // Folded, the bar stays a little see-through: under a solid one along the
+    // screen's edge, Chrome can leave a blank strip at the far side of the map.
     return html`
       <section
         aria-label="Help your country"
@@ -251,7 +253,10 @@ export class CrewBoostPanel extends LitElement implements Controller {
         @contextmenu=${(e: Event) => e.preventDefault()}
       >
         <button
-          class="sticky top-0 z-10 w-full min-h-12 px-4 flex items-center gap-2 bg-[#0e1420] text-left"
+          class="sticky top-0 z-10 w-full min-h-12 px-4 flex items-center gap-2 ${this
+            .folded
+            ? ""
+            : "bg-[#0e1420]"} text-left"
           aria-expanded=${String(!this.folded)}
           @click=${() => (this.folded = !this.folded)}
         >
