@@ -254,3 +254,11 @@ test("Danny against chat: he is alone on one side, viewers share the other", () 
   expect(side(host.clientID)).toBe(0);
   expect(side(viewer.clientID)).toBe(1);
 });
+
+test("the room stays open for everybody when Danny's own page closes", async () => {
+  const { game, host, viewer } = fixture();
+  await mockWsOf(host).trigger("close");
+  expect(mockWsOf(viewer).close).not.toHaveBeenCalled();
+  expect(game.crewEntryInfo()?.canJoin).toBe(true);
+  expect(game.crewControlInfo()).not.toBeNull();
+});

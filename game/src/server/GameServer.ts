@@ -1150,8 +1150,11 @@ export class GameServer {
     // never start. phase() reports Finished once ended, so GameManager's next
     // tick prunes it. A listed lobby carries on without its host: it starts
     // on its listing deadline (or the queue's countdown), and the players who
-    // joined it from the lobby browser keep their game.
+    // joined it from the lobby browser keep their game. So does a Crew room:
+    // Danny opens, starts and ends it from his controls, so a reload or a
+    // closed tab must not send everybody home.
     if (
+      this.gameConfig.crewMode === undefined &&
       !this.isPublic() &&
       !this.isListed() &&
       client.persistentID === this.creatorPersistentID

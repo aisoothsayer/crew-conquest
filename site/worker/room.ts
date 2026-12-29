@@ -60,6 +60,10 @@ function cookie(request: Request, name: string): string | null {
   return null;
 }
 
+const STAY_UP_MS = 20_000;
+// A room nobody has been in for this long is a forgotten one.
+const EMPTY_ROOM_MS = 60 * 60_000;
+
 // All of Danny's rooms live in this one object. It does what the old game
 // server did: keep every player's connection open and pass moves along. The
 // match itself is worked out in each player's browser.
@@ -86,6 +90,8 @@ export class CrewRoom extends DurableObject<Env> {
   >();
   private serial: Promise<unknown> = Promise.resolve();
   private sockets = 0;
+  private awake = false;
+  private lastSeen = Date.now();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -99,6 +105,31 @@ export class CrewRoom extends DurableObject<Env> {
 
   // The path arrives without the /crew-conquest/play part.
   async fetch(request: Request): Promise<Response> {
+    try {
+      return await this.answer(request);
+    } finally {
+      await this.stayUp();
+    }
+  }
+
+  // A room lives only in memory, and Cloudflare drops an object that nobody
+  // is connected to after about a minute. A lobby Danny just opened is exactly
+  // that, so while there is a room an alarm keeps the object up.
+  private async stayUp() {
+    if (this.awake || !this.games.currentCrewRoom()) return;
+    this.awake = true;
+    await this.ctx.storage.setAlarm(Date.now() + STAY_UP_MS);
+  }
+  async alarm() {
+    this.awake = false;
+    const room = this.games.currentCrewRoom();
+    if (this.sockets > 0) this.lastSeen = Date.now();
+    else if (room && Date.now() - this.lastSeen > EMPTY_ROOM_MS)
+      await this.games.game(room.gameID)?.end(true);
+    await this.stayUp();
+  }
+
+  private async answer(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/w0(?=\/)/, "");
     try {
@@ -425,6 +456,7 @@ export class CrewRoom extends DurableObject<Env> {
         )
       : null;
     if (!game) throw new Refused(503, "Room allocation failed.");
+    this.lastSeen = Date.now();
     return game;
   }
 
