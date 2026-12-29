@@ -526,7 +526,7 @@ export class NationExecution implements Execution {
     this.player = r.playerOrNull(s.player);
     if (s.attackRate !== null) this.attackRate = s.attackRate;
     if (s.attackTick !== null) this.attackTick = s.attackTick;
-    this.ratedFor = s.ratedFor ?? this.brain();
+    this.ratedFor = s.ratedFor ?? null;
     this.triggerRatio = s.triggerRatio;
     this.reserveRatio = s.reserveRatio;
     this.expandRatio = s.expandRatio;
