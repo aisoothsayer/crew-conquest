@@ -62,7 +62,7 @@ export class SoundManager {
         src: [
           assetUrl(
             process.env.CREW_TWITCH_ONLY === "true"
-              ? "sounds/music/crew-ambient.wav"
+              ? "sounds/music/danny-heros-uphill-climb.mp3"
               : "sounds/music/gameplay.mp3",
           ),
         ],
@@ -99,6 +99,9 @@ export class SoundManager {
       // again rather than latching the track off for the rest of the game.
       music.on("playerror", () => {
         this.musicStarted = false;
+        // Play Solo and room links load a fresh page, where a browser may block
+        // sound until the player clicks. Howler says when that has happened.
+        music.once("unlock", () => this.startMusicIfAudible());
       });
       this.mixer.register(music, "music");
     });

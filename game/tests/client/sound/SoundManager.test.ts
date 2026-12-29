@@ -283,6 +283,20 @@ describe("background music", () => {
     expect(music.play).toHaveBeenCalledTimes(2);
   });
 
+  it("starts the track once the browser lets sound through", () => {
+    const music = find("gameplay.mp3");
+    soundManager.playBackgroundMusic();
+    music._fire("playerror", -1);
+    music._fire("unlock", -1);
+    expect(music.play).toHaveBeenCalledTimes(2);
+
+    // Not after the match has asked for quiet.
+    music._fire("playerror", -1);
+    soundManager.stopBackgroundMusic();
+    music._fire("unlock", -1);
+    expect(music.play).toHaveBeenCalledTimes(2);
+  });
+
   it("follows the music slider through the mixer", () => {
     settings.setAudioVolume("music", 0.5);
     // 0.5 squared for the audio taper, then the -1 dB music trim.
