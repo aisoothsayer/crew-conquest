@@ -902,6 +902,9 @@ export class UserSettings {
    */
   private defaultMasterVolume(): number {
     if (isDesktopShell()) return AUDIO_DEFAULTS.master;
+    // Crew Conquest plays Danny's songs from the first click, like the other
+    // games on his site. The Audio tab still turns everything down or off.
+    if (process.env.CREW_TWITCH_ONLY === "true") return AUDIO_DEFAULTS.master;
     const chosenBefore = AUDIO_VOLUME_KEYS.some(
       (key) => this.getCached(key) !== null,
     );
