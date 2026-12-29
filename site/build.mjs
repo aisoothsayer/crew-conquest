@@ -22,6 +22,9 @@ const dist = path.join(here, "dist");
 const config = JSON.parse(readFileSync(path.join(here, "wrangler.json")));
 const base = config.vars.CREW_BASE;
 const pages = path.join(dist, "assets", base);
+// The pages go inside the Worker, not with the files: files are handed out
+// before the Worker can check whether the game is open.
+const doors = path.join(dist, "pages");
 const require = createRequire(path.join(game, "package.json"));
 const commit =
   process.env.GIT_COMMIT ??
@@ -46,6 +49,7 @@ if (!process.argv.includes("--worker")) {
   });
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(pages, { recursive: true });
+  mkdirSync(doors, { recursive: true });
   for (const part of ["_assets", "assets"])
     cpSync(path.join(game, "static", part), path.join(pages, part), {
       recursive: true,
@@ -79,7 +83,7 @@ if (!process.argv.includes("--worker")) {
   };
   const ejs = require("ejs");
   writeFileSync(
-    path.join(pages, "app.html"),
+    path.join(doors, "app.html"),
     ejs.render(
       readFileSync(path.join(game, "static/index.html"), "utf8"),
       values,
@@ -104,7 +108,7 @@ if (!process.argv.includes("--worker")) {
     ["host-control-client.js", "host-control.js"],
   ])
     writeFileSync(
-      path.join(pages, to),
+      path.join(to.endsWith(".html") ? doors : pages, to),
       move(readFileSync(path.join(runtime, from), "utf8")),
     );
   writeFileSync(
@@ -127,6 +131,10 @@ const swaps = [
   [/\/CrewPlacementTerrain$/, local("terrain.ts")],
   [/^ws$/, local("socket.ts")],
   [/^crew-asset-manifest$/, manifest],
+  ...["app", "host-control", "watch"].map((name) => [
+    new RegExp(`^crew-page-${name}$`),
+    path.join(doors, name + ".html"),
+  ]),
 ];
 const result = await require("esbuild").build({
   entryPoints: [local("index.ts")],
@@ -138,6 +146,7 @@ const result = await require("esbuild").build({
   conditions: ["workerd", "worker", "import"],
   target: "es2022",
   minifySyntax: true,
+  loader: { ".html": "text" },
   external: ["cloudflare:*", "node:*"],
   tsconfig: path.join(game, "tsconfig.json"),
   nodePaths: [path.join(game, "node_modules")],

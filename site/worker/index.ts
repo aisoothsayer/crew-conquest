@@ -1,3 +1,6 @@
+import app from "crew-page-app";
+import hostControl from "crew-page-host-control";
+import watch from "crew-page-watch";
 import type { CrewRoom } from "./room";
 export { CrewRoom } from "./room";
 
@@ -68,18 +71,18 @@ export default {
       return go("/crew-conquest");
     const page =
       path === "/watch/current"
-        ? "/watch.html"
+        ? watch
         : path === "/host-control"
-          ? "/host-control.html"
+          ? hostControl
           : path === "/" ||
               path === "/streamer-mode" ||
               /^\/(?:w0\/)?game\/[A-Za-z0-9]{8,10}$/.test(path)
-            ? "/app.html"
+            ? app
             : null;
     if (!page) return new Response("Not found", { status: 404 });
     // Switched off on the website, or open to Danny only: everybody else goes
     // to the game's page there, which says so. The stream view signs nobody in.
-    if (page !== "/watch.html" && !url.searchParams.has("obs")) {
+    if (page !== watch && !url.searchParams.has("obs")) {
       const cookie = request.headers.get("Cookie") ?? "";
       const answer = await env.SITE.fetch(
         new Request(new URL("/api/game-identity", env.CREW_ORIGIN), {
@@ -93,8 +96,7 @@ export default {
         : null;
       if (seen?.open !== true) return go("/crew-conquest");
     }
-    const file = await env.ASSETS.fetch(new URL(base + page, url.origin));
-    const headers = new Headers(file.headers);
+    const headers = new Headers({ "Content-Type": "text/html; charset=utf-8" });
     headers.set("Cache-Control", "no-store");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("X-Robots-Tag", "noindex");
@@ -102,6 +104,6 @@ export default {
     // The match view is framed by the website's own stream page, never by
     // anybody else's.
     headers.set("Content-Security-Policy", "frame-ancestors 'self'");
-    return new Response(file.body, { status: file.status, headers });
+    return new Response(request.method === "HEAD" ? null : page, { headers });
   },
 };
