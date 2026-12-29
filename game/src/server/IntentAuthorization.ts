@@ -44,6 +44,9 @@ export function authorizeIntent(
     case "mark_disconnected":
       return { status: 400, error: "mark_disconnected is server-internal" };
 
+    case "crew_boost":
+      return { status: 400, error: "crew_boost is server-internal" };
+
     case "kick_player":
       if (!actor.isLobbyCreator && !actor.isAdmin) {
         return {

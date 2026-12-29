@@ -40,6 +40,7 @@ export type Intent =
   | QuickChatIntent
   | MoveWarshipIntent
   | MarkDisconnectedIntent
+  | CrewBoostIntent
   | EmbargoAllIntent
   | UpgradeStructureIntent
   | DeleteUnitIntent
@@ -71,6 +72,7 @@ export type QuickChatIntent = z.infer<typeof QuickChatIntentSchema>;
 export type MarkDisconnectedIntent = z.infer<
   typeof MarkDisconnectedIntentSchema
 >;
+export type CrewBoostIntent = z.infer<typeof CrewBoostIntentSchema>;
 export type AllianceExtensionIntent = z.infer<
   typeof AllianceExtensionIntentSchema
 >;
@@ -305,6 +307,9 @@ export const GameConfigSchema = z.object({
   // Every computer country on Hard and up plays the Crew strategy, not only
   // the ones a viewer placed.
   crewSharp: z.boolean().optional(),
+  // Viewers may spend BooBucks on the country they placed. Those countries
+  // start on Easy. Set by the server when the countdown starts.
+  crewBoost: z.boolean().optional(),
   maxPlayers: zb.uint().optional(),
   // OFM: allowlist of publicIds allowed to join (admin-only, see create_game).
   allowedPublicIds: z.array(z.string()).max(200).optional(),
@@ -532,6 +537,23 @@ export const MarkDisconnectedIntentSchema = z.object({
   isDisconnected: z.boolean(),
 });
 
+// Help a viewer bought for the country they placed. Server-internal like
+// mark_disconnected: the website takes the BooBucks and asks for it.
+export const CrewBoostKindSchema = z.enum([
+  "medium",
+  "hard",
+  "city",
+  "factory",
+  "port",
+  "sam",
+]);
+export type CrewBoostKind = z.infer<typeof CrewBoostKindSchema>;
+export const CrewBoostIntentSchema = z.object({
+  type: z.literal("crew_boost"),
+  boost: zb.uint(),
+  kind: CrewBoostKindSchema,
+});
+
 export const KickPlayerIntentSchema = z.object({
   type: z.literal("kick_player"),
   // Either a live clientID (lobby / in-game kick) OR an account publicID, for
@@ -583,6 +605,7 @@ export const IntentSchema = z.discriminatedUnion("type", [
   TogglePauseIntentSchema,
   UpdateGameConfigIntentSchema,
   ToggleGameStartTimerIntentSchema,
+  CrewBoostIntentSchema,
 ]);
 
 // StampedIntent = Intent with server-stamped clientID (used in turns and execution)

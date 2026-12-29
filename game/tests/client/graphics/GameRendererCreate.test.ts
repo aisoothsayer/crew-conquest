@@ -27,6 +27,7 @@ const HUD_TAGS = [
   "player-info-overlay",
   "win-modal",
   "new-lobby-prompt",
+  "crew-boost-panel",
   "replay-panel",
   "game-right-sidebar",
   "settings-modal",

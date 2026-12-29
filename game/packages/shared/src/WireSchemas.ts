@@ -41,7 +41,8 @@ export type ClientMessage =
   | ClientHashMessage
   | ClientSpectateMessage
   | ClientReportMessage
-  | z.infer<typeof ClientCrewBotPlaceSchema>;
+  | z.infer<typeof ClientCrewBotPlaceSchema>
+  | ClientCrewBoostResultMessage;
 
 export type ServerMessage =
   | ServerTurnMessage
@@ -85,6 +86,9 @@ export type ClientSendLiveStatsMessage = z.infer<
   typeof ClientSendLiveStatsSchema
 >;
 
+export type ClientCrewBoostResultMessage = z.infer<
+  typeof ClientCrewBoostResultSchema
+>;
 export type ClientReportMessage = z.infer<typeof ClientReportMessageSchema>;
 
 export type ReportReason = z.infer<typeof ReportReasonSchema>;
@@ -764,6 +768,13 @@ export const ClientCrewBotPlaceSchema = z.object({
   type: z.literal("crew_bot_place"),
   position: BotSpawnSchema.nullable(),
 });
+// How this client's simulation says a viewer's bought help turned out. Settled
+// by the same majority vote as the winner.
+export const ClientCrewBoostResultSchema = z.object({
+  type: z.literal("crew_boost_result"),
+  boost: zb.uint(),
+  ok: z.boolean(),
+});
 export const ClientMessageSchema = zb.discriminatedUnion("type", [
   ClientSendWinnerSchema,
   ClientSendLiveStatsSchema,
@@ -776,6 +787,7 @@ export const ClientMessageSchema = zb.discriminatedUnion("type", [
   ClientSpectateMessageSchema,
   ClientReportMessageSchema,
   ClientCrewBotPlaceSchema,
+  ClientCrewBoostResultSchema,
 ]);
 
 //

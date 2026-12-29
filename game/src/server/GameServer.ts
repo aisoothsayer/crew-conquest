@@ -11,6 +11,7 @@ import { maps } from "@openfront/engine-api/game/Maps.gen";
 import {
   AllPlayersStats,
   ClientID,
+  CrewBoostKind,
   GameConfig,
   GameConfigPatch,
   GameID,
@@ -35,6 +36,7 @@ import {
 } from "@openfront/shared/CrewBotPlacement";
 import { createPartialGameRecord } from "@openfront/shared/SharedUtil";
 import {
+  ClientCrewBoostResultMessage,
   ClientMessage,
   ClientReportMessage,
   ClientSendLiveStatsMessage,
@@ -87,6 +89,7 @@ import { poolTargetFor } from "./PoolRouting";
 import { Roster } from "./Roster";
 import { ServerEnv } from "./ServerEnv";
 import { SocketIngress } from "./SocketIngress";
+import { VoteRound } from "./VoteTally";
 import {
   noopMatchTelemetryEmitter,
   type MatchTelemetryEmitter,
@@ -171,6 +174,9 @@ export interface GameServerDeps {
   turnIntervalMs: () => number;
   telemetry: MatchTelemetryEmitter;
   telemetryBuildHash: string;
+  // Asked when a computer free-for-all starts counting down: may viewers spend
+  // BooBucks in this round? (gameId as in crewBettingRoster.) null = never.
+  crewBoosts: ((gameId: string) => Promise<boolean>) | null;
   // This game's opaque grouping token (see mintGroupToken). Injectable only
   // so a test can pin a value it can assert on; production always takes the
   // random default.
@@ -195,6 +201,7 @@ export function defaultGameServerDeps(): GameServerDeps {
     turnIntervalMs: () => ServerEnv.turnIntervalMs(),
     telemetry: noopMatchTelemetryEmitter,
     telemetryBuildHash: "DEV",
+    crewBoosts: null,
     mintGroupToken,
   };
 }
@@ -439,7 +446,7 @@ export class GameServer {
     const players = this.crewLockedPlayers ?? this.crewStartingPlayers();
     return {
       roomId: this.id,
-      gameId: this.id + ":" + this.createdAt,
+      gameId: this.crewGameId(),
       phase:
         this.phase() === GamePhase.Finished
           ? "finished"
@@ -449,6 +456,7 @@ export class GameServer {
               ? "countdown"
               : "lobby",
       mode: this.gameConfig.crewMode,
+      boosts: this.gameConfig.crewBoost === true,
       players: players.map((c, i) => ({
         key: c.clientID,
         participant: c.clientID,
@@ -701,6 +709,7 @@ export class GameServer {
           this.startsAt = undefined;
           this.unbench();
           this.crewLockedPlayers = null;
+          this.gameConfig.crewBoost = undefined;
           this.gameConfig.crewPlacementOpen =
             this.gameConfig.crewMode === "active";
         } else {
@@ -708,8 +717,10 @@ export class GameServer {
             this.benchUnplaced();
             this.crewLockedPlayers = this.crewStartingPlayers();
           }
+          const asked = this.askCrewBoosts();
           this.setStartsAt(
-            Date.now() + (this.gameConfig.startDelay ?? 0) * 1000,
+            Date.now() +
+              Math.max(this.gameConfig.startDelay ?? 0, asked ? 3 : 0) * 1000,
           );
         }
         return finish({ status: 200 });
@@ -1109,6 +1120,10 @@ export class GameServer {
         this.handleReport(client, clientMsg);
         break;
       }
+      case "crew_boost_result": {
+        this.handleCrewBoostResult(client, clientMsg);
+        break;
+      }
       default: {
         this.log.warn(`Unknown message type: ${(clientMsg as any).type}`, {
           clientID: client.clientID,
@@ -1260,6 +1275,95 @@ export class GameServer {
         (c) => c.botSpawn !== undefined || !this.isCreator(c.persistentID),
       )
     );
+  }
+
+  private crewGameId(): string {
+    return this.id + ":" + this.createdAt;
+  }
+
+  // The answer has the countdown to arrive. Late, failed or no: a round
+  // without BooBucks help, never one that waits.
+  private askCrewBoosts(): boolean {
+    this.gameConfig.crewBoost = undefined;
+    const ask = this.deps.crewBoosts;
+    if (ask === null || this.gameConfig.crewMode !== "viewer-bots")
+      return false;
+    ask(this.crewGameId())
+      .then((on) => {
+        if (on && this.startsAt !== undefined && this.stage === "lobby")
+          this.gameConfig.crewBoost = true;
+      })
+      .catch((error) => this.log.warn("crew boosts unavailable", { error }));
+    return true;
+  }
+
+  private crewBoostSeq = 0;
+  private readonly crewBoostVotes = new Map<
+    number,
+    { round: VoteRound<boolean>; settle: (ok: boolean | null) => void }
+  >();
+
+  // What somebody's country can still be given, for the website to show.
+  public crewBoostSeat(twitchId: string) {
+    const open =
+      this.stage === "started" &&
+      !this.ended &&
+      this.gameConfig.crewBoost === true &&
+      this.winnerVote.winner() === null;
+    const client = this.crewLockedPlayers?.find(
+      (c) => c.twitch?.id === twitchId && c.botSpawn !== undefined,
+    );
+    return {
+      gameId: this.crewGameId(),
+      open,
+      paused: this.paused,
+      clientID: client?.clientID ?? null,
+    };
+  }
+
+  // Puts bought help into the match and waits for the players' simulations to
+  // say whether it happened. null: nobody could tell, so it counts as not.
+  public crewBoost(
+    twitchId: string,
+    kind: CrewBoostKind,
+    waitMs = 12_000,
+  ): Promise<boolean | null> {
+    const seat = this.crewBoostSeat(twitchId);
+    if (!seat.open || seat.paused || seat.clientID === null)
+      return Promise.resolve(false);
+    const boost = ++this.crewBoostSeq;
+    const round = new VoteRound<boolean>();
+    return new Promise((resolve) => {
+      const settle = (ok: boolean | null) => {
+        clearTimeout(timer);
+        if (this.crewBoostVotes.delete(boost)) resolve(ok);
+      };
+      // No majority in time: most of those who did answer decide.
+      const timer = setTimeout(() => settle(round.leader()), waitMs);
+      this.crewBoostVotes.set(boost, { round, settle });
+      this.addIntent({
+        type: "crew_boost",
+        clientID: seat.clientID!,
+        boost,
+        kind,
+      });
+    });
+  }
+
+  private handleCrewBoostResult(
+    client: Client,
+    msg: ClientCrewBoostResultMessage,
+  ) {
+    const vote = this.crewBoostVotes.get(msg.boost);
+    if (
+      vote === undefined ||
+      this.desync.isDesynced(client.clientID) ||
+      this.isKicked(client.clientID)
+    )
+      return;
+    vote.round.add(String(msg.ok), msg.ok, client.ip);
+    const result = vote.round.result(this.clients.votingUniqueIPs());
+    if (result !== null) vote.settle(result.value);
   }
 
   private crewBenched: Client[] = [];

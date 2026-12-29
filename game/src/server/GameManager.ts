@@ -26,12 +26,23 @@ export class GameManager {
     private log: Logger,
     private readonly telemetry: MatchTelemetryEmitter = noopMatchTelemetryEmitter,
     private readonly telemetryBuildHash: string = "DEV",
+    private readonly crewBoosts:
+      | ((gameId: string) => Promise<boolean>)
+      | null = null,
   ) {
     setInterval(() => this.tick(), 1000);
   }
 
   public game(id: GameID): GameServer | null {
     return this.games.get(id) ?? null;
+  }
+  // The round BooBucks help would go to now.
+  public currentCrewBoostRound(): GameServer | null {
+    return (
+      [...this.games.values()]
+        .reverse()
+        .find((g) => g.crewBettingRoster()?.phase === "live") ?? null
+    );
   }
   public currentCrewBettingRoster() {
     for(const game of [...this.games.values()].reverse()) {const room=game.crewBettingRoster();if(room)return {...room,createdAt:game.createdAt};}return null;
@@ -130,6 +141,7 @@ export class GameManager {
       {
         telemetry: this.telemetry,
         telemetryBuildHash: this.telemetryBuildHash,
+        crewBoosts: this.crewBoosts,
       },
     );
     this.games.set(id, game);

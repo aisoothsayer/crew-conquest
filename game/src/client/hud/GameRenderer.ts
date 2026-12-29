@@ -29,6 +29,7 @@ import { BuildMenu } from "./layers/BuildMenu";
 import { ChatDisplay } from "./layers/ChatDisplay";
 import { ChatModal } from "./layers/ChatModal";
 import { ControlPanel } from "./layers/ControlPanel";
+import { CrewBoostPanel } from "./layers/CrewBoostPanel";
 import { EmojiTable } from "./layers/EmojiTable";
 import { EventsDisplay } from "./layers/EventsDisplay";
 import { GameLeftSidebar } from "./layers/GameLeftSidebar";
@@ -171,6 +172,15 @@ export function createRenderer(
   }
   newLobbyPrompt.eventBus = eventBus;
   newLobbyPrompt.game = game;
+
+  const crewBoostPanel = document.querySelector(
+    "crew-boost-panel",
+  ) as CrewBoostPanel;
+  if (!(crewBoostPanel instanceof CrewBoostPanel)) {
+    console.error("crew boost panel not found");
+  }
+  crewBoostPanel.eventBus = eventBus;
+  crewBoostPanel.game = game;
 
   const replayPanel = document.querySelector("replay-panel") as ReplayPanel;
   if (!(replayPanel instanceof ReplayPanel)) {
@@ -358,6 +368,7 @@ export function createRenderer(
     playerInfo,
     winModal,
     newLobbyPrompt,
+    crewBoostPanel,
     replayPanel,
     settingsModal,
     playerPanel,

@@ -1,4 +1,4 @@
-import { AllPlayersStats, ClientID, Winner } from "../Schemas";
+import { AllPlayersStats, ClientID, CrewBoostKind, Winner } from "../Schemas";
 import { TileRef } from "./GameMap";
 import {
   EmojiMessage,
@@ -115,6 +115,7 @@ export enum GameUpdateType {
   SpawnPhaseEnd,
   GamePaused,
   DonateEvent,
+  CrewBoost,
 }
 
 export type GameUpdate =
@@ -140,7 +141,8 @@ export type GameUpdate =
   | EmbargoUpdate
   | SpawnPhaseEndUpdate
   | GamePausedUpdate
-  | DonateEventUpdate;
+  | DonateEventUpdate
+  | CrewBoostUpdate;
 
 export interface BonusEventUpdate {
   type: GameUpdateType.BonusEvent;
@@ -183,6 +185,16 @@ export interface DonateEventUpdate {
   senderId: PlayerID;
   recipientId: PlayerID;
   amount: bigint;
+}
+
+// How a viewer's bought help turned out. tile is where the building went.
+export interface CrewBoostUpdate {
+  type: GameUpdateType.CrewBoost;
+  boost: number;
+  playerID: PlayerID;
+  kind: CrewBoostKind;
+  ok: boolean;
+  tile: TileRef | null;
 }
 
 export interface UnitUpdate {

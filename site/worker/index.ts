@@ -1,3 +1,8 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
+import {
+  type CrewBoostKind,
+  CrewBoostKindSchema,
+} from "@openfront/engine-api/Schemas";
 import app from "crew-page-app";
 import hostControl from "crew-page-host-control";
 import watch from "crew-page-watch";
@@ -12,6 +17,45 @@ export interface Env {
   // Where the game sits: https://dannyisstuckonline.com and /crew-conquest/play
   CREW_ORIGIN: string;
   CREW_BASE: string;
+}
+
+// Help viewers bought with BooBucks. A named entrypoint has no web address:
+// only a Worker that names it in a service binding, Danny's website, can call
+// it. The website has already checked who is asking and taken the BooBucks.
+//   GET  /seat?subject=<twitch id>      this person's place in the live round
+//   POST /boost {id, gameId, subject, kind}   {ok}
+//   GET  /outcome?id=<purchase id>      {known, done: true | false | null}
+export class Boosts extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const room = this.env.ROOM.get(this.env.ROOM.idFromName("danny"));
+    if (url.pathname === "/seat")
+      return Response.json(
+        await room.boostSeat(url.searchParams.get("subject") ?? ""),
+      );
+    if (url.pathname === "/outcome")
+      return Response.json(
+        await room.boostOutcome(url.searchParams.get("id") ?? ""),
+      );
+    if (url.pathname !== "/boost" || request.method !== "POST")
+      return new Response("Not found", { status: 404 });
+    const { id, gameId, subject, kind } = (await request.json()) as Record<
+      string,
+      string
+    >;
+    if (
+      ![id, gameId, subject].every((v) => typeof v === "string" && v) ||
+      !CrewBoostKindSchema.safeParse(kind).success
+    )
+      return new Response("Bad request", { status: 400 });
+    const ok = await room.boost({
+      id,
+      gameId,
+      subject,
+      kind: kind as CrewBoostKind,
+    });
+    return Response.json({ ok });
+  }
 }
 
 // Only pages inside the game can be returned to after sign-in.

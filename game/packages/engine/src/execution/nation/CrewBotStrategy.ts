@@ -11,7 +11,13 @@ import { Game, Player } from "../../game/Game";
 
 /** The level this country plays at: its own when it has one, else the match's. */
 export function crewBrain(game: Game, player: Player): Difficulty {
-  return player.crewBrain?.() ?? game.config().gameConfig().difficulty;
+  const own = player.crewBrain?.() ?? null;
+  if (own !== null) return own;
+  const { crewBoost, difficulty } = game.config().gameConfig();
+  // With BooBucks help on, everybody's country starts level, on Easy.
+  return crewBoost && (player.clientID?.() ?? null) !== null
+    ? Difficulty.Easy
+    : difficulty;
 }
 
 /**

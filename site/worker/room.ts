@@ -1,7 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { randomBytes } from "node:crypto";
 import { Difficulty, GameMapType } from "@openfront/engine-api/game/GameTypes";
-import { ID, UsernameSchema } from "@openfront/engine-api/Schemas";
+import {
+  type CrewBoostKind,
+  ID,
+  UsernameSchema,
+} from "@openfront/engine-api/Schemas";
 import { TokenPayloadSchema } from "@openfront/shared/ApiSchemas";
 import { CloseCode, CloseReason } from "@openfront/shared/CloseCodes";
 import { generateID } from "@openfront/shared/SharedUtil";
@@ -60,7 +64,17 @@ function cookie(request: Request, name: string): string | null {
 // server did: keep every player's connection open and pass moves along. The
 // match itself is worked out in each player's browser.
 export class CrewRoom extends DurableObject<Env> {
-  private readonly games = new GameManager(logger as never);
+  private readonly games = new GameManager(
+    logger as never,
+    undefined,
+    undefined,
+    (gameId) => this.askBoosts(gameId),
+  );
+  // Help bought with BooBucks, by the website's own id for the purchase.
+  private readonly boosts = new Map<
+    string,
+    { done: boolean | null; result: Promise<boolean> }
+  >();
   private readonly tickets: Tickets;
   private readonly identities = new Map<
     string,
@@ -238,6 +252,61 @@ export class CrewRoom extends DurableObject<Env> {
   private observed() {
     const match = this.games.currentCrewMatch();
     return match ? { ...match, path: `/w0/game/${match.gameID}` } : null;
+  }
+
+  // ---- BooBucks help, for the website only (see Boosts in index.ts) ----
+
+  private async askBoosts(gameId: string): Promise<boolean> {
+    const response = await this.env.SITE.fetch(
+      new Request(
+        new URL(
+          "/api/crew-conquest/boost-round?game=" + encodeURIComponent(gameId),
+          this.env.CREW_ORIGIN,
+        ),
+        { redirect: "manual", signal: AbortSignal.timeout(2500) },
+      ),
+    );
+    if (!response.ok) return false;
+    return ((await response.json()) as { on?: boolean }).on === true;
+  }
+  boostSeat(subject: string) {
+    const seat = this.games.currentCrewBoostRound()?.crewBoostSeat(subject);
+    return seat
+      ? {
+          gameId: seat.gameId,
+          open: seat.open,
+          paused: seat.paused,
+          inRound: seat.clientID !== null,
+        }
+      : null;
+  }
+  // One purchase, one try, however often it is asked for.
+  async boost(order: {
+    id: string;
+    gameId: string;
+    subject: string;
+    kind: CrewBoostKind;
+  }): Promise<boolean> {
+    const earlier = this.boosts.get(order.id);
+    if (earlier) return earlier.result;
+    const game = this.games.currentCrewBoostRound();
+    const here = game?.crewBoostSeat(order.subject).gameId === order.gameId;
+    const entry: { done: boolean | null; result: Promise<boolean> } = {
+      done: null,
+      result: here
+        ? game!.crewBoost(order.subject, order.kind).then((ok) => ok === true)
+        : Promise.resolve(false),
+    };
+    void entry.result.then((ok) => (entry.done = ok));
+    this.boosts.set(order.id, entry);
+    if (this.boosts.size > 2000)
+      this.boosts.delete(this.boosts.keys().next().value!);
+    return entry.result;
+  }
+  // null: still being worked out, or this object never heard of it.
+  boostOutcome(id: string): { known: boolean; done: boolean | null } {
+    const entry = this.boosts.get(id);
+    return { known: entry !== undefined, done: entry?.done ?? null };
   }
 
   // ---- Danny's controls ----

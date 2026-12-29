@@ -189,6 +189,12 @@ export class SendWinnerEvent implements GameEvent {
 export class SendLiveStatsEvent implements GameEvent {
   constructor(public readonly stats: LiveStats) {}
 }
+export class SendCrewBoostResultEvent implements GameEvent {
+  constructor(
+    public readonly boost: number,
+    public readonly ok: boolean,
+  ) {}
+}
 export class SendPlayerReportEvent implements GameEvent {
   constructor(
     public readonly reported: ClientID,
@@ -322,6 +328,9 @@ export class Transport {
 
     this.subscribe(PauseGameIntentEvent, (e) => this.onPauseGameIntent(e));
     this.subscribe(SendWinnerEvent, (e) => this.onSendWinnerEvent(e));
+    this.subscribe(SendCrewBoostResultEvent, (e) =>
+      this.onSendCrewBoostResult(e),
+    );
     this.subscribe(SendLiveStatsEvent, (e) => this.onSendLiveStatsEvent(e));
     this.subscribe(SendPlayerReportEvent, (e) =>
       this.onSendPlayerReportEvent(e),
@@ -903,6 +912,16 @@ export class Transport {
         "WebSocket is not open. Current state:",
         this.socket?.readyState,
       );
+    }
+  }
+
+  private onSendCrewBoostResult(event: SendCrewBoostResultEvent) {
+    if (!this.isLocal && this.socket?.readyState === WebSocket.OPEN) {
+      this.sendMsg({
+        type: "crew_boost_result",
+        boost: event.boost,
+        ok: event.ok,
+      });
     }
   }
 

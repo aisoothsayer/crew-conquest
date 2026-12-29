@@ -230,6 +230,7 @@ function queuedIntent(game: Game, p: Player, tick: number): Intent | null {
       quickChatKey: "greet.hello",
     },
     { type: "mark_disconnected", isDisconnected: false },
+    { type: "crew_boost", boost: 1, kind: "city" },
     { type: "toggle_pause", paused: false },
   ];
   return queued[(tick - 20) / 2] ?? null;

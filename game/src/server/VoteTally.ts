@@ -40,6 +40,16 @@ export class VoteRound<T> {
     return null;
   }
 
+  // The value most voters back so far, majority or not; null without a vote or
+  // on a tie.
+  leader(): T | null {
+    const [first, second] = [...this.candidates.values()].sort(
+      (a, b) => b.ips.size - a.ips.size,
+    );
+    if (first === undefined || first.ips.size === second?.ips.size) return null;
+    return first.value;
+  }
+
   // Re-tally against a shrunken electorate: like result(), but both the
   // electorate and the counted votes are restricted to `activeIPs`. Votes
   // from departed IPs must not count here — otherwise a player could vote

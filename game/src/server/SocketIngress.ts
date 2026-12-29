@@ -25,6 +25,7 @@ const SPECTATOR_BLOCKED_MESSAGES = new Set([
   "live_stats",
   "hash",
   "report",
+  "crew_boost_result",
 ]);
 
 // What the ingress needs from the game it feeds.
