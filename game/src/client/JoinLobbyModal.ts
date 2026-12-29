@@ -240,7 +240,7 @@ export class JoinLobbyModal extends BaseModal {
         ${process.env.CREW_TWITCH_ONLY === "true"
           ? html`<a
               href=${CREW_BASE + "/crew.html"}
-              class="block px-6 py-3 text-cyan-200 underline"
+              class="block px-6 pt-3 text-cyan-200 underline"
               >Back to Crew home</a
             >`
           : nothing}
@@ -335,7 +335,10 @@ export class JoinLobbyModal extends BaseModal {
 
         ${html`
           <div
-            class="p-6 lg:p-6 border-t border-white/10 bg-black/60 backdrop-blur-md shrink-0 sticky bottom-0 z-10"
+            class="p-6 lg:p-6 border-t border-white/10 bg-black/60 backdrop-blur-md shrink-0 bottom-0 z-10 ${process
+              .env.CREW_TWITCH_ONLY === "true"
+              ? "sm:sticky"
+              : "sticky"}"
           >
             <div
               class="w-full px-4 py-3 rounded-xl border border-white/10 bg-white/5 flex items-center justify-between gap-3"

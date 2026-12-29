@@ -1,7 +1,7 @@
 {
   "crew": {
     "bot_difficulty": "Computers",
-    "bot_strategy_help": "Solo Hard and Impossible bots attack sooner, vary their targets, and save for silos and useful nuclear strikes after building an opening economy. Starting funds, income, construction and customization follow the normal game rules. Hosted modes keep their existing pace.",
+    "bot_strategy_help": "Above Easy, the computers build more, buy missile defense, sail warships and take turns between building and bombing. They get no extra gold or troops.",
     "bot_win_help": "Win by owning more than 80% of land without fallout. A configured match timer awards the lead; enabled overtime gradually lowers the territory target.",
     "bots_preparing": "Your bots are placed. They will start playing automatically when the countdown ends.",
     "terrain_title": "Terrain and map size",
@@ -49,7 +49,7 @@
     "mode_computers_help": "Everybody places one country. The computer plays it.",
     "open_placement": "Open viewer placement",
     "close_placement": "Close viewer placement",
-    "viewer_placement_help": "Each Twitch account places one bot. Click again to move yours while placement is open. After Danny starts, the game controls every bot.",
+    "viewer_placement_help": "Tap the map to place your country. One each. Tap again to move it. Once Danny starts, the computer plays it.",
     "remove_my_bot": "Remove my bot",
     "mode_heading": "Crew mode",
     "mode_help": "Solo: practice or place bots. Hosted: viewer bot simulation or active multiplayer.",
