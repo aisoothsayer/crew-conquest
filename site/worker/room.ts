@@ -274,6 +274,7 @@ export class CrewRoom extends DurableObject<Env> {
     return seat
       ? {
           gameId: seat.gameId,
+          country: seat.clientID,
           open: seat.open,
           paused: seat.paused,
           inRound: seat.clientID !== null,

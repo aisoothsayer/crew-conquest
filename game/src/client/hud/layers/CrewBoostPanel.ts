@@ -23,6 +23,9 @@ interface Boosts {
   open: boolean;
   paused: boolean;
   inRound: boolean;
+  // Which country is theirs. In this mode the game itself does not say: to it
+  // everybody is watching.
+  country: string | null;
   wallet: boolean;
   balance: number;
   level: number;
@@ -81,6 +84,9 @@ const NO: Record<string, string> = {
 };
 const coins = (n: number) => n.toLocaleString("en-US");
 
+const isPhone = () =>
+  window.matchMedia?.("(max-width: 639px)").matches === true;
+
 /**
  * "Your country" in a computer free-for-all with BooBucks help on: make it
  * smarter or drop a building on it. Every player's copy of the match also
@@ -94,7 +100,8 @@ export class CrewBoostPanel extends LitElement implements Controller {
   @state() private boosts: Boosts | null = null;
   @state() private asking: Offer | null = null;
   @state() private sending = false;
-  @state() private folded = false;
+  // On a phone it would cover half the map, so there it starts as one bar.
+  @state() private folded = isPhone();
   @state() private alive = true;
   @state() private say =
     "Pick something. You always get asked before you spend.";
@@ -123,7 +130,7 @@ export class CrewBoostPanel extends LitElement implements Controller {
   tick() {
     if (!this.running) return;
     const updates = this.game.updatesSinceLastTick();
-    const me = this.game.myPlayer();
+    const me = this.mine();
     for (const u of updates?.[GameUpdateType.CrewBoost] ?? []) {
       // The stream view only watches; the server would ignore it.
       if (OBSERVED_GAME_ID === null)
@@ -138,6 +145,11 @@ export class CrewBoostPanel extends LitElement implements Controller {
     const alive = me !== null && me.isAlive();
     if (alive !== this.alive) this.alive = alive;
     if (Date.now() >= this.nextLook) void this.look();
+  }
+
+  private mine() {
+    const id = this.boosts?.country;
+    return id ? this.game.playerByClientID(id) : null;
   }
 
   private async look() {
@@ -203,6 +215,11 @@ export class CrewBoostPanel extends LitElement implements Controller {
     this.tell(`${name} built.`, true);
   }
 
+  private show() {
+    if (isPhone()) this.folded = true;
+    this.eventBus.emit(new GoToPositionEvent(this.spot!.x, this.spot!.y));
+  }
+
   private ask(offer: Offer) {
     this.asking = offer;
     this.updateComplete.then(() =>
@@ -224,6 +241,7 @@ export class CrewBoostPanel extends LitElement implements Controller {
       return html``;
     if (this.game.inSpawnPhase()) return html``;
     const up = b.offers.find((o) => SMARTER[o.kind]);
+    const cheapest = Math.min(...b.offers.map((o) => o.price));
     const can = (o?: Offer) =>
       o !== undefined && !this.sending && !b.paused && b.balance >= o.price;
     return html`
@@ -237,7 +255,9 @@ export class CrewBoostPanel extends LitElement implements Controller {
           aria-expanded=${String(!this.folded)}
           @click=${() => (this.folded = !this.folded)}
         >
-          <span class="text-lg font-bold flex-1">Your country</span>
+          <span class="text-lg font-bold flex-1"
+            >${this.folded ? "Help your country" : "Your country"}</span
+          >
           <span class="flex items-center gap-1.5 text-[#f5e14b] font-bold"
             >${icon("coins", 18)} ${coins(b.balance)} BooBucks</span
           >
@@ -248,8 +268,8 @@ export class CrewBoostPanel extends LitElement implements Controller {
           : html`<div class="px-4 pb-4 flex flex-col gap-3">
               <p class="text-[#a8b3cf]">
                 You are
-                <b class="text-white">${this.game.myPlayer()?.name()}</b>. The
-                computer plays for you. You can help it.
+                <b class="text-white">${this.mine()?.name()}</b>. The computer
+                plays for you. You can help it.
               </p>
               <div
                 role="status"
@@ -263,10 +283,7 @@ export class CrewBoostPanel extends LitElement implements Controller {
                 ${this.spot
                   ? html`<button
                       class="min-h-11 px-3 border border-[#4fd08a] font-bold"
-                      @click=${() =>
-                        this.eventBus.emit(
-                          new GoToPositionEvent(this.spot!.x, this.spot!.y),
-                        )}
+                      @click=${() => this.show()}
                     >
                       Show me
                     </button>`
@@ -294,6 +311,12 @@ export class CrewBoostPanel extends LitElement implements Controller {
                       </button>
                     </div>
                   </div>`
+                : ""}
+              ${b.wallet && b.offers.length > 0 && b.balance < cheapest
+                ? html`<p class="font-bold">
+                    You need ${coins(cheapest)} BooBucks for the cheapest one.
+                    You have ${coins(b.balance)}.
+                  </p>`
                 : ""}
               <div>
                 <h2 class="text-base font-bold mb-1.5">Make it smarter</h2>
