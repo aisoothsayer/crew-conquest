@@ -210,7 +210,7 @@ export function startMenuMusic(
         src: [
           assetUrl(
             process.env.CREW_TWITCH_ONLY === "true"
-              ? "sounds/music/crew-lobby.wav"
+              ? "sounds/music/danny-e-minor-arpeggio.mp3"
               : "sounds/music/menu-theme.mp3",
           ),
         ],

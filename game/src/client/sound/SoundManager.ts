@@ -62,7 +62,7 @@ export class SoundManager {
         src: [
           assetUrl(
             process.env.CREW_TWITCH_ONLY === "true"
-              ? "sounds/music/crew-ambient.wav"
+              ? "sounds/music/danny-heros-uphill-climb.mp3"
               : "sounds/music/gameplay.mp3",
           ),
         ],
