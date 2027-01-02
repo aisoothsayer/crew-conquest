@@ -25,6 +25,8 @@ export interface Env {
 //   GET  /seat?subject=<twitch id>      this person's place in the live round
 //   POST /boost {id, gameId, subject, kind}   {ok}
 //   GET  /outcome?id=<purchase id>      {known, done: true | false | null}
+// And, for the badges there, how a finished round went:
+//   GET  /result?game=<round id>        the round, or null
 export class Boosts extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -36,6 +38,10 @@ export class Boosts extends WorkerEntrypoint<Env> {
     if (url.pathname === "/outcome")
       return Response.json(
         await room.boostOutcome(url.searchParams.get("id") ?? ""),
+      );
+    if (url.pathname === "/result")
+      return Response.json(
+        await room.result(url.searchParams.get("game") ?? ""),
       );
     if (url.pathname !== "/boost" || request.method !== "POST")
       return new Response("Not found", { status: 404 });
