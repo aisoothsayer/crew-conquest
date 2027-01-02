@@ -75,6 +75,11 @@ import { Client } from "./Client";
 import { applyGameConfigPatch, hostCheatsEnabled } from "./ConfigPatch";
 import { LiveStatsVote, voteKey, WinnerVote } from "./Consensus";
 import { crewPlacementTerrain } from "./CrewPlacementTerrain";
+import {
+  type CrewRoundResult,
+  crewRoundResult,
+  smallestCountry,
+} from "./CrewRoundResult";
 import { fetchCustomTribes } from "./CustomTribes";
 import { DesyncDetector } from "./DesyncDetector";
 import {
@@ -177,6 +182,8 @@ export interface GameServerDeps {
   // Asked when a computer free-for-all starts counting down: may viewers spend
   // BooBucks in this round? (gameId as in crewBettingRoster.) null = never.
   crewBoosts: ((gameId: string) => Promise<boolean>) | null;
+  // Told once when a Crew round has a winner. null = nobody listens.
+  crewRoundOver: ((result: CrewRoundResult) => void) | null;
   // This game's opaque grouping token (see mintGroupToken). Injectable only
   // so a test can pin a value it can assert on; production always takes the
   // random default.
@@ -202,6 +209,7 @@ export function defaultGameServerDeps(): GameServerDeps {
     telemetry: noopMatchTelemetryEmitter,
     telemetryBuildHash: "DEV",
     crewBoosts: null,
+    crewRoundOver: null,
     mintGroupToken,
   };
 }
@@ -2493,6 +2501,7 @@ export class GameServer {
     turns: Turn[] = this.turns,
     endTime: number = Date.now(),
   ) {
+    this.tellCrewRound(winner);
     this.log.info("archiving game", {
       gameID: this.id,
       winner: winner?.winner,
@@ -2541,6 +2550,36 @@ export class GameServer {
         this.publicGameType,
       ),
     );
+  }
+
+  private readonly crewWasSmallest = new Set<ClientID>();
+  private crewRoundTold = false;
+  private tellCrewRound(
+    vote: { winner?: Winner; allPlayersStats: AllPlayersStats } | null,
+  ) {
+    const tell = this.deps.crewRoundOver;
+    const mode = this.gameConfig.crewMode;
+    if (tell === null || !mode || !vote?.winner || this.crewRoundTold) return;
+    this.crewRoundTold = true;
+    try {
+      const result = crewRoundResult({
+        gameId: this.crewGameId(),
+        map: this.gameStartInfo.config.gameMap,
+        mode: this.gameConfig.crewVersus === true ? "versus" : mode,
+        players: this.gameStartInfo.players.map((p) => ({
+          clientID: p.clientID,
+          twitchId: p.twitch?.id,
+          host: p.isLobbyCreator === true,
+        })),
+        winner: vote.winner,
+        stats: vote.allPlayersStats,
+        wasSmallest: this.crewWasSmallest,
+        here: (id) => !this.isClientDisconnected(id),
+      });
+      if (result) tell(result);
+    } catch (error) {
+      this.log.warn("crew round result failed", { error });
+    }
   }
 
   // A player reporting another. The API resolves both clientIDs through this
@@ -2692,12 +2731,17 @@ export class GameServer {
     ) {
       return;
     }
-    this.liveStatsVote.cast(
+    const settled = this.liveStatsVote.cast(
       client.clientID,
       client.ip,
       clientMsg.stats,
       this.clients.votingUniqueIPs(),
     );
+    const agreed = this.liveStatsVote.latest();
+    if (settled && agreed && this.gameConfig.crewMode) {
+      const small = smallestCountry(agreed);
+      if (small !== null) this.crewWasSmallest.add(small);
+    }
   }
 
   // Latest majority-agreed live stats snapshot, with players enriched with

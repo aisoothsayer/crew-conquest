@@ -13,6 +13,7 @@ import {
 import { Logger } from "winston";
 import WebSocket from "ws";
 import { Client } from "./Client";
+import type { CrewRoundResult } from "./CrewRoundResult";
 import { GamePhase, GameServer, JoinResult } from "./GameServer";
 import {
   noopMatchTelemetryEmitter,
@@ -28,6 +29,9 @@ export class GameManager {
     private readonly telemetryBuildHash: string = "DEV",
     private readonly crewBoosts:
       | ((gameId: string) => Promise<boolean>)
+      | null = null,
+    private readonly crewRoundOver:
+      | ((result: CrewRoundResult) => void)
       | null = null,
   ) {
     setInterval(() => this.tick(), 1000);
@@ -142,6 +146,7 @@ export class GameManager {
         telemetry: this.telemetry,
         telemetryBuildHash: this.telemetryBuildHash,
         crewBoosts: this.crewBoosts,
+        crewRoundOver: this.crewRoundOver,
       },
     );
     this.games.set(id, game);

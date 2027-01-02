@@ -20,6 +20,7 @@ import {
   encodeServerMessage,
 } from "@openfront/shared/ZbinWire";
 import { Client } from "../../game/src/server/Client";
+import type { CrewRoundResult } from "../../game/src/server/CrewRoundResult";
 import { GameManager } from "../../game/src/server/GameManager";
 import { rejoinOrClose } from "../../game/src/server/Rejoin";
 import { ServerEnv } from "../../game/src/server/ServerEnv";
@@ -63,6 +64,11 @@ function cookie(request: Request, name: string): string | null {
 const STAY_UP_MS = 20_000;
 // A room nobody has been in for this long is a forgotten one.
 const EMPTY_ROOM_MS = 60 * 60_000;
+// A finished round the website has not picked up yet is offered again this
+// often, for this long.
+const RESULT_AGAIN_MS = 60_000;
+const RESULT_KEEP_MS = 60 * 60_000;
+const RESULT = "result:";
 
 // All of Danny's rooms live in this one object. It does what the old game
 // server did: keep every player's connection open and pass moves along. The
@@ -73,7 +79,15 @@ export class CrewRoom extends DurableObject<Env> {
     undefined,
     undefined,
     (gameId) => this.askBoosts(gameId),
+    (result) => void this.roundOver(result),
   );
+  // Rounds that are over and that the website has not written down yet. Also
+  // on disk: this object may be gone before the website answers.
+  private readonly results = new Map<
+    string,
+    { result: CrewRoundResult; at: number }
+  >();
+  private offered = 0;
   // Help bought with BooBucks, by the website's own id for the purchase.
   private readonly boosts = new Map<
     string,
@@ -101,6 +115,18 @@ export class CrewRoom extends DurableObject<Env> {
     connectMapFiles((path) =>
       env.ASSETS.fetch(new URL(env.CREW_BASE + path, env.CREW_ORIGIN)),
     );
+    void ctx.blockConcurrencyWhile(async () => {
+      try {
+        const kept = await ctx.storage.list<{
+          result: CrewRoundResult;
+          at: number;
+        }>({ prefix: RESULT });
+        for (const entry of kept.values())
+          this.results.set(entry.result.gameId, entry);
+      } catch (error) {
+        logger.warn(error);
+      }
+    });
   }
 
   // The path arrives without the /crew-conquest/play part.
@@ -116,9 +142,12 @@ export class CrewRoom extends DurableObject<Env> {
   // is connected to after about a minute. A lobby Danny just opened is exactly
   // that, so while there is a room an alarm keeps the object up.
   private async stayUp() {
-    if (this.awake || !this.games.currentCrewRoom()) return;
+    const room = this.games.currentCrewRoom();
+    if (this.awake || (!room && this.results.size === 0)) return;
     this.awake = true;
-    await this.ctx.storage.setAlarm(Date.now() + STAY_UP_MS);
+    await this.ctx.storage.setAlarm(
+      Date.now() + (room ? STAY_UP_MS : RESULT_AGAIN_MS),
+    );
   }
   async alarm() {
     this.awake = false;
@@ -126,6 +155,7 @@ export class CrewRoom extends DurableObject<Env> {
     if (this.sockets > 0) this.lastSeen = Date.now();
     else if (room && Date.now() - this.lastSeen > EMPTY_ROOM_MS)
       await this.games.game(room.gameID)?.end(true);
+    if (Date.now() - this.offered >= RESULT_AGAIN_MS) await this.offerResults();
     await this.stayUp();
   }
 
@@ -300,6 +330,52 @@ export class CrewRoom extends DurableObject<Env> {
     if (!response.ok) return false;
     return ((await response.json()) as { on?: boolean }).on === true;
   }
+  // ---- Finished rounds, for the badges on the website ----
+
+  private async roundOver(result: CrewRoundResult) {
+    const entry = { result, at: Date.now() };
+    this.results.set(result.gameId, entry);
+    try {
+      await this.ctx.storage.put(RESULT + result.gameId, entry);
+      await this.offerResults();
+      await this.stayUp();
+    } catch (error) {
+      logger.warn(error);
+    }
+  }
+  // Only says which round is over. The website then asks for the result itself
+  // (see /result in index.ts), so nobody can make one up at that address.
+  private async offerResults() {
+    this.offered = Date.now();
+    for (const [gameId, { at }] of [...this.results]) {
+      let done = Date.now() - at > RESULT_KEEP_MS;
+      if (!done)
+        try {
+          const response = await this.env.SITE.fetch(
+            new Request(
+              new URL(
+                "/api/crew-conquest/round-over?game=" +
+                  encodeURIComponent(gameId),
+                this.env.CREW_ORIGIN,
+              ),
+              { redirect: "manual", signal: AbortSignal.timeout(8000) },
+            ),
+          );
+          done =
+            response.ok &&
+            ((await response.json()) as { done?: boolean }).done === true;
+        } catch {
+          // Tried again from the alarm.
+        }
+      if (!done) continue;
+      this.results.delete(gameId);
+      await this.ctx.storage.delete(RESULT + gameId);
+    }
+  }
+  result(gameId: string): CrewRoundResult | null {
+    return this.results.get(gameId)?.result ?? null;
+  }
+
   boostSeat(subject: string) {
     const seat = this.games.currentCrewBoostRound()?.crewBoostSeat(subject);
     return seat
@@ -430,6 +506,9 @@ export class CrewRoom extends DurableObject<Env> {
     mode: "active" | "versus" | "viewer-bots" | null,
     owner: string,
   ) {
+    // Who is small is part of a badge. The browsers report it every ten
+    // seconds; nothing in play depends on it.
+    config = { ...config, liveStatsEnabled: true };
     const id = ServerEnv.generateGameIdForWorker(0);
     const game = id
       ? this.games.createGame(
